@@ -50,17 +50,39 @@ function extensionOf(uri: string, fallbackMime?: string): string {
   return "mp3";
 }
 
-async function copyIntoLibrary(trackId: string, uri: string, extHint?: string): Promise<string | null> {
-  if (uri.startsWith("file:")) return null;
+const NO_TAG_DATA: TrackTagData = { title: null, artist: null, album: null, artwork: null, read: false };
+
+async function extractViaTmpCopy(trackId: string, sourceUri: string): Promise<TrackTagData> {
+  const tmp = new File(Paths.cache, `m4fcopy-${Date.now()}-${Math.floor(Math.random() * 1e6)}.bin`);
   try {
-    if (!MUSIC_DIR.exists) MUSIC_DIR.create({ intermediates: true });
-    const dest = new File(MUSIC_DIR, `${trackId}.${extHint || "mp3"}`);
-    await LegacyFileSystem.copyAsync({ from: uri, to: dest.uri });
-    if (!dest.exists || dest.size === 0) return null;
-    return dest.uri;
+    if (sourceUri.startsWith("content:")) {
+      await LegacyFileSystem.copyAsync({ from: sourceUri, to: tmp.uri });
+    } else if (sourceUri.startsWith("file:")) {
+      await new File(sourceUri).copy(tmp, { overwrite: true });
+    } else {
+      return { ...NO_TAG_DATA };
+    }
+    if (!tmp.exists || tmp.size === 0) return { ...NO_TAG_DATA };
+    return await extractTrackData(trackId, tmp.uri);
   } catch {
-    return null;
+    return { ...NO_TAG_DATA };
+  } finally {
+    try {
+      if (tmp.exists) tmp.delete();
+    } catch {
+      // ignore cleanup issues
+    }
   }
+}
+
+async function extractFromCandidates(trackId: string, candidates: string[]): Promise<TrackTagData> {
+  for (const uri of candidates) {
+    const direct = await extractTrackData(trackId, uri);
+    if (direct.read) return direct;
+    const viaCopy = await extractViaTmpCopy(trackId, uri);
+    if (viaCopy.read) return viaCopy;
+  }
+  return { ...NO_TAG_DATA };
 }
 
 async function probeDuration(uri: string): Promise<number | null> {
@@ -119,45 +141,28 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       let done = 0;
       for (const t of pending) {
         if (cancelled) return;
-        const data = await extractTrackData(t.id, t.uri);
-        let trackData = data;
-        let trackUri = t.uri;
-        if (!trackData.read && t.id.startsWith("s")) {
+        const candidates = [t.uri];
+        if (t.id.startsWith("s")) {
           try {
             const full = await getAssetInfoAsync(t.id.slice(1));
-            if (full.localUri?.startsWith("file:")) {
-              const direct = await extractTrackData(t.id, full.localUri);
-              if (direct.read) {
-                trackData = direct;
-                trackUri = full.localUri;
-              }
-            }
+            if (full.localUri) candidates.unshift(full.localUri);
           } catch {
             // info lookup failed
           }
+          candidates.push(`content://media/external/audio/media/${t.id.slice(1)}`);
         }
-        if (!trackData.read && !t.uri.startsWith("file:")) {
-          const copiedUri = await copyIntoLibrary(t.id, t.uri);
-          if (copiedUri) {
-            const retry = await extractTrackData(t.id, copiedUri);
-            if (retry.read) {
-              trackData = retry;
-              trackUri = copiedUri;
-            }
-          }
-        }
+        const data = await extractFromCandidates(t.id, candidates);
         const i = index.get(t.id);
         if (i === undefined) continue;
         const fails = (t.tagFails ?? 0) + 1;
         next[i] = {
           ...t,
-          uri: trackUri,
-          tagChecked: trackData.read || fails >= 3,
-          tagFails: trackData.read ? 0 : fails,
-          artwork: trackData.artwork ?? (t.artwork ?? null),
-          title: trackData.title ?? t.title,
-          artist: trackData.artist ?? t.artist,
-          album: trackData.album ?? t.album,
+          tagChecked: data.read || fails >= 3,
+          tagFails: data.read ? 0 : fails,
+          artwork: data.artwork ?? (t.artwork ?? null),
+          title: data.title ?? t.title,
+          artist: data.artist ?? t.artist,
+          album: data.album ?? t.album,
         };
         done++;
         if (done % 5 === 0 || done === pending.length) {
@@ -290,41 +295,24 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           const trackId = `s${info.id}`;
           if (existingIds.has(trackId) || existingUris.has(info.uri)) continue;
           const parsed = parseName(info.filename ?? "Inconnu");
-          let tagData: TrackTagData = { title: null, artist: null, album: null, artwork: null, read: false };
-          let trackUri = info.uri;
+          const candidates = [info.uri];
           try {
             const full = await getAssetInfoAsync(info.id);
-            if (full.localUri?.startsWith("file:")) {
-              const direct = await extractTrackData(trackId, full.localUri);
-              if (direct.read) {
-                tagData = direct;
-                trackUri = full.localUri;
-              }
-            }
+            if (full.localUri && full.localUri !== info.uri) candidates.unshift(full.localUri);
           } catch {
             // info lookup failed
           }
-          if (!tagData.read) {
-            const viaContent = await extractTrackData(trackId, info.uri);
-            if (viaContent.read) tagData = viaContent;
+          if (!info.uri.startsWith("content:")) {
+            candidates.push(`content://media/external/audio/media/${info.id}`);
           }
-          if (!tagData.read) {
-            const copiedUri = await copyIntoLibrary(trackId, info.uri, extensionOf(info.filename ?? ""));
-            if (copiedUri) {
-              const retry = await extractTrackData(trackId, copiedUri);
-              if (retry.read) {
-                tagData = retry;
-                trackUri = copiedUri;
-              }
-            }
-          }
+          const tagData = await extractFromCandidates(trackId, candidates);
           if (!tagData.read) unreadable++;
           const track: Track = {
             id: trackId,
             title: tagData.title ?? parsed.title,
             artist: tagData.artist ?? parsed.artist,
             album: tagData.album ?? "Téléphone",
-            uri: trackUri,
+            uri: info.uri,
             duration: info.duration ?? null,
             artwork: tagData.artwork,
             tagChecked: tagData.read,

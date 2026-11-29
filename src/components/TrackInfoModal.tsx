@@ -12,6 +12,19 @@ type Props = {
   onPlay: (track: Track) => void;
 };
 
+function artworkStatus(track: Track): string {
+  if (track.artwork) return "Int\u00e9gr\u00e9e au fichier \u2728";
+  if (!track.tagChecked) return "Essai en cours \u2014 relance l'app";
+  if ((track.tagFails ?? 0) >= 3) return "Fichier illisible";
+  return "Aucune pochette int\u00e9gr\u00e9e";
+}
+
+function sourceLabel(track: Track): string {
+  if (track.uri.startsWith("content:")) return "T\u00e9l\u00e9phone (MediaStore)";
+  if (track.uri.includes("/music/")) return "Copie locale";
+  return "Fichier import\u00e9";
+}
+
 export function TrackInfoModal({ track, onClose, onPlay }: Props) {
   const { palette, accent } = useSettings();
   if (!track) return null;
@@ -27,7 +40,8 @@ export function TrackInfoModal({ track, onClose, onPlay }: Props) {
     ["Album", track.album],
     ["Durée", formatTime(track.duration)],
     ["Ajouté le", added],
-    ["Pochette", track.artwork ? "Intégrée au fichier ✨" : "Générée par l'app"],
+    ["Pochette", artworkStatus(track)],
+    ["Source", sourceLabel(track)],
   ];
 
   return (
