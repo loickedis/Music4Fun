@@ -45,7 +45,7 @@ function groupTracks(tracks: Track[], by: "album" | "artist"): Group[] {
 }
 
 export default function LibraryScreen() {
-  const { tracks, loading, importing, scanning, importFiles, scanDevice } = useLibrary();
+  const { tracks, loading, importing, scanning, tagging, importFiles, scanDevice } = useLibrary();
   const { currentTrack, playing, playTrack } = usePlayer();
   const { palette, accent } = useSettings();
   const [query, setQuery] = useState("");
@@ -156,6 +156,12 @@ export default function LibraryScreen() {
           )}
         </TouchableOpacity>
       </View>
+
+      {tagging && (
+        <Text style={[styles.taggingText, { color: palette.textDim }]}>
+          Extraction des pochettes… {tagging.done}/{tagging.total}
+        </Text>
+      )}
 
       <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <Ionicons name="search" size={16} color={palette.textFaint} />
@@ -311,6 +317,7 @@ const styles = StyleSheet.create({
   },
   actionOutline: { borderWidth: 1.5, backgroundColor: "transparent" },
   actionText: { color: "#fff", fontWeight: "800", fontSize: 13.5 },
+  taggingText: { fontSize: 12, fontWeight: "600", paddingHorizontal: 20, marginBottom: 8 },
   search: {
     flexDirection: "row",
     alignItems: "center",

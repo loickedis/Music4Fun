@@ -16,6 +16,7 @@ type LibraryContextValue = {
   loading: boolean;
   importing: boolean;
   scanning: boolean;
+  tagging: { done: number; total: number } | null;
   refresh: () => Promise<void>;
   importFiles: () => Promise<number>;
   scanDevice: () => Promise<number>;
@@ -80,6 +81,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [tagging, setTagging] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,10 +92,12 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       }
       const pending = saved.filter((t) => {
         if (t.uri.startsWith("file:") && !new File(t.uri).exists) return false;
+        if (t.artwork) return false;
         if (!t.tagChecked) return true;
-        return t.tagFails === undefined && !t.artwork;
+        return t.tagFails === undefined || t.tagFails >= 2;
       });
       if (pending.length === 0 || cancelled) return;
+      if (!cancelled) setTagging({ done: 0, total: pending.length });
       const index = new Map(saved.map((t, i) => [t.id, i] as const));
       const next = saved.slice();
       let done = 0;
@@ -105,7 +109,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         const fails = (t.tagFails ?? 0) + 1;
         next[i] = {
           ...t,
-          tagChecked: data.read || fails >= 2,
+          tagChecked: data.read || fails >= 3,
           tagFails: data.read ? 0 : fails,
           artwork: data.artwork ?? (t.artwork ?? null),
           title: data.title ?? t.title,
@@ -116,10 +120,12 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         if (done % 5 === 0 || done === pending.length) {
           if (!cancelled) {
             setTracks([...next]);
+            setTagging({ done, total: pending.length });
             saveJson(LIBRARY_KEY, next);
           }
         }
       }
+      if (!cancelled) setTagging(null);
     });
     return () => {
       cancelled = true;
@@ -183,7 +189,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           uri: dest.uri,
           duration: null,
           artwork: tagData.artwork,
-          tagChecked: true,
+          tagChecked: tagData.read,
           addedAt: Date.now(),
         };
         const dedupe = `${track.title}::${track.artist}::${track.album}`;
@@ -245,7 +251,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
             uri: info.uri,
             duration: info.duration ?? null,
             artwork: tagData.artwork,
-            tagChecked: true,
+            tagChecked: tagData.read,
             addedAt: Date.now(),
           };
           const dedupe = `${track.title}::${track.artist}::${track.album}`;
@@ -284,8 +290,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   }, [persist]);
 
   const value = useMemo(
-    () => ({ tracks, loading, importing, scanning, refresh, importFiles, scanDevice, clearLibrary }),
-    [tracks, loading, importing, scanning, refresh, importFiles, scanDevice, clearLibrary],
+    () => ({ tracks, loading, importing, scanning, tagging, refresh, importFiles, scanDevice, clearLibrary }),
+    [tracks, loading, importing, scanning, tagging, refresh, importFiles, scanDevice, clearLibrary],
   );
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;

@@ -1,6 +1,7 @@
 import { File, FileMode, Paths } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
-import { readTrackMeta, type ByteReader, type EmbeddedArt, type TrackMeta } from "./tagparse";
+import { base64ToBytes } from "./binary";
+import { memoryReader, readTrackMeta, type ByteReader, type EmbeddedArt, type TrackMeta } from "./tagparse";
 
 export type { ByteReader, EmbeddedArt, TrackMeta } from "./tagparse";
 
@@ -21,7 +22,7 @@ async function readMetaFromFile(file: File): Promise<TrackMeta | null> {
   }
 }
 
-async function readMetaFromContent(uri: string): Promise<TrackMeta | null> {
+async function readMetaViaCopy(uri: string): Promise<TrackMeta | null> {
   const info = await LegacyFileSystem.getInfoAsync(uri);
   if (info.exists && (info.size ?? 0) > MAX_SCAN_BYTES) return null;
   const tmp = new File(Paths.cache, `m4ftag-${Date.now()}-${Math.floor(Math.random() * 1e6)}.bin`);
@@ -35,6 +36,23 @@ async function readMetaFromContent(uri: string): Promise<TrackMeta | null> {
     } catch {
       // ignore cleanup issues
     }
+  }
+}
+
+async function readMetaViaBase64(uri: string): Promise<TrackMeta | null> {
+  const info = await LegacyFileSystem.getInfoAsync(uri);
+  if (!info.exists || (info.size ?? 0) > MAX_SCAN_BYTES) return null;
+  const base64 = await LegacyFileSystem.readAsStringAsync(uri, {
+    encoding: LegacyFileSystem.EncodingType.Base64,
+  });
+  return await readTrackMeta(memoryReader(base64ToBytes(base64)), info.size ?? 0);
+}
+
+async function readMetaFromContent(uri: string): Promise<TrackMeta | null> {
+  try {
+    return await readMetaViaCopy(uri);
+  } catch {
+    return await readMetaViaBase64(uri);
   }
 }
 
