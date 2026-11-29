@@ -45,7 +45,7 @@ function groupTracks(tracks: Track[], by: "album" | "artist"): Group[] {
 }
 
 export default function LibraryScreen() {
-  const { tracks, loading, importing, scanning, tagging, importFiles, scanDevice } = useLibrary();
+  const { tracks, loading, importing, scanning, tagging, scanProgress, importFiles, scanDevice } = useLibrary();
   const { currentTrack, playing, playTrack } = usePlayer();
   const { palette, accent } = useSettings();
   const [query, setQuery] = useState("");
@@ -122,46 +122,47 @@ export default function LibraryScreen() {
               : `${tracks.length} titre${tracks.length > 1 ? "s" : ""} dans ta bibliothèque`}
           </Text>
         </View>
-      </View>
-
-      <View style={styles.actionRow}>
         <TouchableOpacity
-          style={[styles.actionButton, { backgroundColor: accent }]}
+          style={[styles.scanIcon, { borderColor: accent }]}
           onPress={handleScan}
           disabled={scanning || importing}
           activeOpacity={0.8}
         >
           {scanning ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <>
-              <Ionicons name="phone-portrait-outline" size={17} color="#fff" />
-              <Text style={styles.actionText}>Scanner le téléphone</Text>
-            </>
-          )}
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.actionButton, styles.actionOutline, { borderColor: accent }]}
-          onPress={handleImport}
-          disabled={importing || scanning}
-          activeOpacity={0.8}
-        >
-          {importing ? (
             <ActivityIndicator size="small" color={accent} />
           ) : (
-            <>
-              <Ionicons name="folder-open-outline" size={17} color={accent} />
-              <Text style={[styles.actionText, { color: accent }]}>Importer des fichiers</Text>
-            </>
+            <Ionicons name="scan-outline" size={20} color={accent} />
           )}
         </TouchableOpacity>
       </View>
 
-      {tagging && (
+      <TouchableOpacity
+        style={[styles.importButton, { backgroundColor: accent }]}
+        onPress={handleImport}
+        disabled={importing || scanning}
+        activeOpacity={0.8}
+      >
+        {importing ? (
+          <ActivityIndicator size="small" color="#fff" />
+        ) : (
+          <>
+            <Ionicons name="folder-open-outline" size={18} color="#fff" />
+            <Text numberOfLines={1} style={styles.importText}>
+              Importer des fichiers
+            </Text>
+          </>
+        )}
+      </TouchableOpacity>
+
+      {scanning && scanProgress ? (
+        <Text style={[styles.taggingText, { color: palette.textDim }]}>
+          Scan du téléphone… {scanProgress.done}/{scanProgress.total}
+        </Text>
+      ) : tagging ? (
         <Text style={[styles.taggingText, { color: palette.textDim }]}>
           Extraction des pochettes… {tagging.done}/{tagging.total}
         </Text>
-      )}
+      ) : null}
 
       <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <Ionicons name="search" size={16} color={palette.textFaint} />
@@ -211,7 +212,7 @@ export default function LibraryScreen() {
         <EmptyState
           icon="musical-notes-outline"
           title="Ta bibliothèque est vide"
-          subtitle="« Scanner » trouve toute la musique déjà sur ton téléphone, ou « Fichiers » pour choisir toi-même. Astuce : nomme tes fichiers « Artiste - Titre.mp3 » pour que tout soit bien classé."
+          subtitle="Au premier lancement, autorise l'accès aux fichiers audio : toute la musique de ton téléphone (avec pochettes, artistes et albums) s'affiche automatiquement. « Importer des fichiers » pour ajouter manuellement."
         />
       ) : showGroupList ? (
         <FlatList
@@ -300,23 +301,25 @@ const styles = StyleSheet.create({
   },
   brand: { fontSize: 28, fontWeight: "900", letterSpacing: -0.5 },
   sub: { fontSize: 12.5, marginTop: 2 },
-  actionRow: {
-    flexDirection: "row",
-    gap: 10,
-    paddingHorizontal: 20,
-    marginBottom: 10,
+  scanIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  actionButton: {
-    flex: 1,
+  importButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 8,
     paddingVertical: 13,
     borderRadius: 15,
   },
-  actionOutline: { borderWidth: 1.5, backgroundColor: "transparent" },
-  actionText: { color: "#fff", fontWeight: "800", fontSize: 13.5 },
+  importText: { color: "#fff", fontWeight: "800", fontSize: 14.5 },
   taggingText: { fontSize: 12, fontWeight: "600", paddingHorizontal: 20, marginBottom: 8 },
   search: {
     flexDirection: "row",

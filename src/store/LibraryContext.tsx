@@ -1,12 +1,12 @@
 import { createAudioPlayer } from "expo-audio";
 import { Directory, File, Paths } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
-import { AssetField, MediaType, Query, requestPermissionsAsync } from "expo-media-library";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { AssetField, MediaType, Query, getAssetInfoAsync, requestPermissionsAsync } from "expo-media-library";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { loadJson, saveJson } from "../lib/storage";
 import * as LegacyFileSystem from "expo-file-system/legacy";
-import { extractTrackData, clearArtworkFiles } from "../lib/artwork";
+import { extractTrackData, clearArtworkFiles, type TrackTagData } from "../lib/artwork";
 import type { Track } from "../lib/types";
 
 const LIBRARY_KEY = "m4f:library";
@@ -18,6 +18,7 @@ type LibraryContextValue = {
   importing: boolean;
   scanning: boolean;
   tagging: { done: number; total: number } | null;
+  scanProgress: { done: number; total: number } | null;
   refresh: () => Promise<void>;
   importFiles: () => Promise<number>;
   scanDevice: () => Promise<number>;
@@ -96,6 +97,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [importing, setImporting] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [tagging, setTagging] = useState<{ done: number; total: number } | null>(null);
+  const [scanProgress, setScanProgress] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,7 +122,21 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         const data = await extractTrackData(t.id, t.uri);
         let trackData = data;
         let trackUri = t.uri;
-        if (!data.read && !t.uri.startsWith("file:")) {
+        if (!trackData.read && t.id.startsWith("s")) {
+          try {
+            const full = await getAssetInfoAsync(t.id.slice(1));
+            if (full.localUri?.startsWith("file:")) {
+              const direct = await extractTrackData(t.id, full.localUri);
+              if (direct.read) {
+                trackData = direct;
+                trackUri = full.localUri;
+              }
+            }
+          } catch {
+            // info lookup failed
+          }
+        }
+        if (!trackData.read && !t.uri.startsWith("file:")) {
           const copiedUri = await copyIntoLibrary(t.id, t.uri);
           if (copiedUri) {
             const retry = await extractTrackData(t.id, copiedUri);
@@ -265,6 +281,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       const existing = new Set(previous.map((t) => `${t.title}::${t.artist}::${t.album}`));
       const added: Track[] = [];
       let unreadable = 0;
+      let scanned = 0;
+      setScanProgress({ done: 0, total: assets.length });
 
       for (const asset of assets) {
         try {
@@ -272,8 +290,24 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           const trackId = `s${info.id}`;
           if (existingIds.has(trackId) || existingUris.has(info.uri)) continue;
           const parsed = parseName(info.filename ?? "Inconnu");
-          let tagData = await extractTrackData(trackId, info.uri);
+          let tagData: TrackTagData = { title: null, artist: null, album: null, artwork: null, read: false };
           let trackUri = info.uri;
+          try {
+            const full = await getAssetInfoAsync(info.id);
+            if (full.localUri?.startsWith("file:")) {
+              const direct = await extractTrackData(trackId, full.localUri);
+              if (direct.read) {
+                tagData = direct;
+                trackUri = full.localUri;
+              }
+            }
+          } catch {
+            // info lookup failed
+          }
+          if (!tagData.read) {
+            const viaContent = await extractTrackData(trackId, info.uri);
+            if (viaContent.read) tagData = viaContent;
+          }
           if (!tagData.read) {
             const copiedUri = await copyIntoLibrary(trackId, info.uri, extensionOf(info.filename ?? ""));
             if (copiedUri) {
@@ -302,7 +336,12 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           existingUris.add(info.uri);
           added.push(track);
         } catch {
-          continue;
+          // skip broken assets
+        } finally {
+          scanned++;
+          if (scanned % 3 === 0 || scanned === assets.length) {
+            setScanProgress({ done: scanned, total: assets.length });
+          }
         }
       }
 
@@ -320,8 +359,16 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       return 0;
     } finally {
       setScanning(false);
+      setScanProgress(null);
     }
   }, [persist]);
+
+  const autoScanTried = useRef(false);
+  useEffect(() => {
+    if (loading || scanning || importing || tracks.length > 0 || autoScanTried.current) return;
+    autoScanTried.current = true;
+    scanDevice();
+  }, [loading, tracks, scanning, importing, scanDevice]);
 
   const clearLibrary = useCallback(async () => {
     const previous = await loadJson<Track[]>(LIBRARY_KEY, []);
@@ -338,8 +385,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   }, [persist]);
 
   const value = useMemo(
-    () => ({ tracks, loading, importing, scanning, tagging, refresh, importFiles, scanDevice, clearLibrary }),
-    [tracks, loading, importing, scanning, tagging, refresh, importFiles, scanDevice, clearLibrary],
+    () => ({ tracks, loading, importing, scanning, tagging, scanProgress, refresh, importFiles, scanDevice, clearLibrary }),
+    [tracks, loading, importing, scanning, tagging, scanProgress, refresh, importFiles, scanDevice, clearLibrary],
   );
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
