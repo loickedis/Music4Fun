@@ -5,7 +5,7 @@ import { AssetField, MediaType, Query, requestPermissionsAsync } from "expo-medi
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
 import { loadJson, saveJson } from "../lib/storage";
-import { extractTrackData, clearArtworkFiles, type TrackTagData } from "../lib/artwork";
+import { extractTrackData, clearArtworkFiles } from "../lib/artwork";
 import type { Track } from "../lib/types";
 
 const LIBRARY_KEY = "m4f:library";
@@ -84,35 +84,42 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     loadJson<Track[]>(LIBRARY_KEY, []).then(async (saved) => {
-      const pending = saved.filter(
-        (t) => !t.tagChecked && (!t.uri.startsWith("file:") || new File(t.uri).exists),
-      );
-      if (pending.length === 0) {
-        if (!cancelled) setTracks(saved);
+      if (!cancelled) {
+        setTracks(saved);
         setLoading(false);
-        return;
       }
-      const found = new Map<string, TrackTagData>();
+      const pending = saved.filter((t) => {
+        if (t.uri.startsWith("file:") && !new File(t.uri).exists) return false;
+        if (!t.tagChecked) return true;
+        return t.tagFails === undefined && !t.artwork;
+      });
+      if (pending.length === 0 || cancelled) return;
+      const index = new Map(saved.map((t, i) => [t.id, i] as const));
+      const next = saved.slice();
+      let done = 0;
       for (const t of pending) {
         if (cancelled) return;
-        found.set(t.id, await extractTrackData(t.id, t.uri));
-      }
-      if (cancelled) return;
-      const enriched = saved.map((t) => {
-        const data = found.get(t.id);
-        if (!data) return t;
-        return {
+        const data = await extractTrackData(t.id, t.uri);
+        const i = index.get(t.id);
+        if (i === undefined) continue;
+        const fails = (t.tagFails ?? 0) + 1;
+        next[i] = {
           ...t,
-          tagChecked: true,
+          tagChecked: data.read || fails >= 2,
+          tagFails: data.read ? 0 : fails,
           artwork: data.artwork ?? (t.artwork ?? null),
           title: data.title ?? t.title,
           artist: data.artist ?? t.artist,
           album: data.album ?? t.album,
         };
-      });
-      setTracks(enriched);
-      saveJson(LIBRARY_KEY, enriched);
-      setLoading(false);
+        done++;
+        if (done % 5 === 0 || done === pending.length) {
+          if (!cancelled) {
+            setTracks([...next]);
+            saveJson(LIBRARY_KEY, next);
+          }
+        }
+      }
     });
     return () => {
       cancelled = true;

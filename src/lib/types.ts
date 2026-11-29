@@ -7,6 +7,7 @@ export type Track = {
   duration: number | null;
   artwork?: string | null;
   tagChecked?: boolean;
+  tagFails?: number;
   addedAt: number;
 };
 

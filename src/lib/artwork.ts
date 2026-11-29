@@ -11,9 +11,16 @@ export type TrackTagData = {
   artist: string | null;
   album: string | null;
   artwork: string | null;
+  read: boolean;
 };
 
-const EMPTY_TAG_DATA: TrackTagData = { title: null, artist: null, album: null, artwork: null };
+const EMPTY_TAG_DATA: TrackTagData = {
+  title: null,
+  artist: null,
+  album: null,
+  artwork: null,
+  read: false,
+};
 
 export function clearArtworkFiles(): void {
   try {
@@ -26,13 +33,14 @@ export function clearArtworkFiles(): void {
 export async function extractTrackData(trackId: string, sourceUri: string): Promise<TrackTagData> {
   try {
     const meta = await readTrackMetaFromUri(sourceUri);
-    if (!meta) return EMPTY_TAG_DATA;
+    if (!meta) return { ...EMPTY_TAG_DATA };
     const artwork = meta.art ? await saveArtwork(trackId, meta.art) : null;
     return {
       title: meta.title,
       artist: meta.artist,
       album: meta.album,
       artwork,
+      read: true,
     };
   } catch {
     return EMPTY_TAG_DATA;
