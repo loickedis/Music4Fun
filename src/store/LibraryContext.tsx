@@ -5,6 +5,7 @@ import { AssetField, MediaType, Query, requestPermissionsAsync } from "expo-medi
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
 import { loadJson, saveJson } from "../lib/storage";
+import * as LegacyFileSystem from "expo-file-system/legacy";
 import { extractTrackData, clearArtworkFiles } from "../lib/artwork";
 import type { Track } from "../lib/types";
 
@@ -46,6 +47,19 @@ function extensionOf(uri: string, fallbackMime?: string): string {
   if (fallbackMime?.includes("flac")) return "flac";
   if (fallbackMime?.includes("mp4")) return "m4a";
   return "mp3";
+}
+
+async function copyIntoLibrary(trackId: string, uri: string, extHint?: string): Promise<string | null> {
+  if (uri.startsWith("file:")) return null;
+  try {
+    if (!MUSIC_DIR.exists) MUSIC_DIR.create({ intermediates: true });
+    const dest = new File(MUSIC_DIR, `${trackId}.${extHint || "mp3"}`);
+    await LegacyFileSystem.copyAsync({ from: uri, to: dest.uri });
+    if (!dest.exists || dest.size === 0) return null;
+    return dest.uri;
+  } catch {
+    return null;
+  }
 }
 
 async function probeDuration(uri: string): Promise<number | null> {
@@ -104,17 +118,30 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       for (const t of pending) {
         if (cancelled) return;
         const data = await extractTrackData(t.id, t.uri);
+        let trackData = data;
+        let trackUri = t.uri;
+        if (!data.read && !t.uri.startsWith("file:")) {
+          const copiedUri = await copyIntoLibrary(t.id, t.uri);
+          if (copiedUri) {
+            const retry = await extractTrackData(t.id, copiedUri);
+            if (retry.read) {
+              trackData = retry;
+              trackUri = copiedUri;
+            }
+          }
+        }
         const i = index.get(t.id);
         if (i === undefined) continue;
         const fails = (t.tagFails ?? 0) + 1;
         next[i] = {
           ...t,
-          tagChecked: data.read || fails >= 3,
-          tagFails: data.read ? 0 : fails,
-          artwork: data.artwork ?? (t.artwork ?? null),
-          title: data.title ?? t.title,
-          artist: data.artist ?? t.artist,
-          album: data.album ?? t.album,
+          uri: trackUri,
+          tagChecked: trackData.read || fails >= 3,
+          tagFails: trackData.read ? 0 : fails,
+          artwork: trackData.artwork ?? (t.artwork ?? null),
+          title: trackData.title ?? t.title,
+          artist: trackData.artist ?? t.artist,
+          album: trackData.album ?? t.album,
         };
         done++;
         if (done % 5 === 0 || done === pending.length) {
@@ -233,22 +260,37 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         .orderBy(AssetField.CREATION_TIME)
         .exe();
       const previous = await loadJson<Track[]>(LIBRARY_KEY, []);
+      const existingIds = new Set(previous.map((t) => t.id));
       const existingUris = new Set(previous.map((t) => t.uri));
       const existing = new Set(previous.map((t) => `${t.title}::${t.artist}::${t.album}`));
       const added: Track[] = [];
+      let unreadable = 0;
 
       for (const asset of assets) {
         try {
           const info = await asset.getInfo();
-          if (existingUris.has(info.uri)) continue;
+          const trackId = `s${info.id}`;
+          if (existingIds.has(trackId) || existingUris.has(info.uri)) continue;
           const parsed = parseName(info.filename ?? "Inconnu");
-          const tagData = await extractTrackData(`s${info.id}`, info.uri);
+          let tagData = await extractTrackData(trackId, info.uri);
+          let trackUri = info.uri;
+          if (!tagData.read) {
+            const copiedUri = await copyIntoLibrary(trackId, info.uri, extensionOf(info.filename ?? ""));
+            if (copiedUri) {
+              const retry = await extractTrackData(trackId, copiedUri);
+              if (retry.read) {
+                tagData = retry;
+                trackUri = copiedUri;
+              }
+            }
+          }
+          if (!tagData.read) unreadable++;
           const track: Track = {
-            id: `s${info.id}`,
+            id: trackId,
             title: tagData.title ?? parsed.title,
             artist: tagData.artist ?? parsed.artist,
             album: tagData.album ?? "Téléphone",
-            uri: info.uri,
+            uri: trackUri,
             duration: info.duration ?? null,
             artwork: tagData.artwork,
             tagChecked: tagData.read,
@@ -266,6 +308,12 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
 
       if (added.length > 0) {
         persist([...previous, ...added]);
+      }
+      if (unreadable > 0) {
+        Alert.alert(
+          "Pochettes en attente",
+          `${unreadable} morceau${unreadable > 1 ? "x" : ""} n'a${unreadable > 1 ? "ont" : ""} pas pu \u00eatre lu${unreadable > 1 ? "s" : ""} enti\u00e8rement. Ils seront re-test\u00e9s automatiquement au prochain d\u00e9marrage de l'appli.`,
+        );
       }
       return added.length;
     } catch {
