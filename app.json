@@ -15,6 +15,7 @@
       }
     },
     "android": {
+      "package": "com.loickedis.music4fun",
       "adaptiveIcon": {
         "backgroundColor": "#0B0910",
         "foregroundImage": "./assets/android-icon-foreground.png",
