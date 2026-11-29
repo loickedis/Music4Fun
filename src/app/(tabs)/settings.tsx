@@ -1,0 +1,214 @@
+import { Ionicons } from "@expo/vector-icons";
+import React from "react";
+import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { SectionTitle } from "../../components/UI";
+import { useStats } from "../../store/StatsContext";
+import { useLibrary } from "../../store/LibraryContext";
+import { useSettings } from "../../theme/SettingsContext";
+import { ACCENTS, PLAYBACK_THEMES } from "../../theme/palettes";
+import type { AccentId, AppearanceMode, PlaybackThemeId } from "../../lib/types";
+
+const MODES: { id: AppearanceMode; label: string }[] = [
+  { id: "dark", label: "Sombre" },
+  { id: "light", label: "Clair" },
+  { id: "system", label: "Système" },
+];
+
+export default function SettingsScreen() {
+  const settings = useSettings();
+  const { palette, accent } = settings;
+  const { events, clearStats } = useStats();
+  const { tracks, clearLibrary } = useLibrary();
+
+  const confirmStats = () => {
+    Alert.alert("Réinitialiser les statistiques ?", "Ton historique d'écoute sera définitivement effacé.", [
+      { text: "Annuler", style: "cancel" },
+      { text: "Effacer", style: "destructive", onPress: () => void clearStats() },
+    ]);
+  };
+
+  const confirmLibrary = () => {
+    Alert.alert(
+      "Vider la bibliothèque ?",
+      `${tracks.length} titre(s) seront retirés de l'app. Les fichiers sources ne sont pas supprimés.`,
+      [
+        { text: "Annuler", style: "cancel" },
+        { text: "Vider", style: "destructive", onPress: () => void clearLibrary() },
+      ],
+    );
+  };
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]} edges={["top"]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.title, { color: palette.text }]}>Réglages</Text>
+
+        <SectionTitle>Thème de l&apos;application</SectionTitle>
+        <View style={styles.chipRow}>
+          {MODES.map((m) => (
+            <TouchableOpacity
+              key={m.id}
+              style={[
+                styles.chip,
+                { backgroundColor: settings.mode === m.id ? accent : palette.surface, borderColor: palette.border },
+              ]}
+              onPress={() => settings.setMode(m.id)}
+            >
+              <Text style={{ color: settings.mode === m.id ? "#fff" : palette.textDim, fontWeight: "700", fontSize: 13 }}>
+                {m.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <SectionTitle>Couleur d&apos;accent</SectionTitle>
+        <View style={styles.accentRow}>
+          {ACCENTS.map((a) => (
+            <TouchableOpacity
+              key={a.id}
+              onPress={() => settings.setAccentId(a.id as AccentId)}
+              style={[
+                styles.accentDot,
+                { backgroundColor: a.hex, borderColor: settings.accentId === a.id ? palette.text : "transparent" },
+              ]}
+            >
+              {settings.accentId === a.id && <Ionicons name="checkmark" size={18} color="#fff" />}
+            </TouchableOpacity>
+          ))}
+        </View>
+        <View style={[styles.inlineCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <View style={styles.inlineTextWrap}>
+            <Text style={[styles.inlineTitle, { color: palette.text }]}>Couleurs dynamiques</Text>
+            <Text style={[styles.inlineSubtitle, { color: palette.textDim }]}>
+              Le lecteur s&apos;accorde aux couleurs de la pochette du morceau en cours.
+            </Text>
+          </View>
+          <Switch
+            value={settings.dynamicColor}
+            onValueChange={settings.setDynamicColor}
+            trackColor={{ false: palette.surfaceAlt, true: accent }}
+            thumbColor="#fff"
+          />
+        </View>
+
+        <SectionTitle>Thème de lecture</SectionTitle>
+        <View style={styles.themesGrid}>
+          {PLAYBACK_THEMES.map((t) => {
+            const selected = settings.playbackTheme === t.id;
+            return (
+              <TouchableOpacity
+                key={t.id}
+                style={[styles.themeCard, { backgroundColor: palette.surface, borderColor: selected ? accent : palette.border }]}
+                onPress={() => settings.setPlaybackTheme(t.id as PlaybackThemeId)}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.themeIcon, { backgroundColor: `${accent}1A` }]}>
+                  <Ionicons name={t.icon as keyof typeof Ionicons.glyphMap} size={22} color={accent} />
+                </View>
+                <Text style={[styles.themeName, { color: palette.text }]}>{t.name}</Text>
+                <Text style={[styles.themeDesc, { color: palette.textDim }]}>{t.description}</Text>
+                {selected && (
+                  <View style={[styles.checkBadge, { backgroundColor: accent }]}>
+                    <Ionicons name="checkmark" size={12} color="#fff" />
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <SectionTitle>Données</SectionTitle>
+        <View style={[styles.inlineCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <View style={styles.inlineTextWrap}>
+            <Text style={[styles.inlineTitle, { color: palette.text }]}>Historique d&apos;écoute</Text>
+            <Text style={[styles.inlineSubtitle, { color: palette.textDim }]}>
+              {events.length} événement{events.length > 1 ? "s" : ""} enregistré{events.length > 1 ? "s" : ""} localement.
+            </Text>
+          </View>
+          <TouchableOpacity onPress={confirmStats} hitSlop={6}>
+            <Ionicons name="trash-outline" size={20} color="#F87171" />
+          </TouchableOpacity>
+        </View>
+        <View style={[styles.inlineCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <View style={styles.inlineTextWrap}>
+            <Text style={[styles.inlineTitle, { color: palette.text }]}>Bibliothèque</Text>
+            <Text style={[styles.inlineSubtitle, { color: palette.textDim }]}>{tracks.length} titre(s) importé(s).</Text>
+          </View>
+          <TouchableOpacity onPress={confirmLibrary} hitSlop={6}>
+            <Ionicons name="trash-outline" size={20} color="#F87171" />
+          </TouchableOpacity>
+        </View>
+
+        <Text style={[styles.footer, { color: palette.textFaint }]}>
+          Music4Fun · 100 % local, tes données ne quittent jamais ton téléphone 💜
+        </Text>
+        <View style={{ height: 140 }} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  content: { paddingHorizontal: 20 },
+  title: { fontSize: 26, fontWeight: "900", marginTop: 16, marginBottom: 8, letterSpacing: -0.5 },
+  chipRow: { flexDirection: "row", gap: 8, marginBottom: 18 },
+  chip: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 13,
+    borderWidth: 1,
+  },
+  accentRow: { flexDirection: "row", gap: 14, marginBottom: 18, paddingHorizontal: 4 },
+  accentDot: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 3,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  themesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 18 },
+  themeCard: {
+    width: "48%",
+    flexGrow: 1,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 14,
+    gap: 4,
+  },
+  themeIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  themeName: { fontSize: 14.5, fontWeight: "800" },
+  themeDesc: { fontSize: 11.5, lineHeight: 15 },
+  checkBadge: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  inlineCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  inlineTextWrap: { flex: 1, gap: 2 },
+  inlineTitle: { fontSize: 14.5, fontWeight: "700" },
+  inlineSubtitle: { fontSize: 12, lineHeight: 16 },
+  footer: { textAlign: "center", fontSize: 12, marginTop: 16 },
+});

@@ -1,0 +1,27 @@
+export type Track = {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  uri: string;
+  duration: number | null;
+  addedAt: number;
+};
+
+export type PlayEvent = {
+  id: string;
+  t: string;
+  ms: number;
+  trackId: string;
+  title: string;
+  artist: string;
+  album: string;
+};
+
+export type Period = "day" | "week" | "month" | "year";
+
+export type AppearanceMode = "dark" | "light" | "system";
+
+export type PlaybackThemeId = "neon" | "glass" | "minimal" | "retro";
+
+export type AccentId = "violet" | "sunset" | "ocean" | "lime" | "gold";
