@@ -13,16 +13,45 @@ import {
   View,
 } from "react-native";
 import { EmptyState } from "../../components/UI";
+import { TrackInfoModal } from "../../components/TrackInfoModal";
 import { TrackRow } from "../../components/TrackRow";
+import { Cover } from "../../components/Cover";
+import { formatTime } from "../../lib/format";
+import type { Track } from "../../lib/types";
 import { useLibrary } from "../../store/LibraryContext";
 import { usePlayer } from "../../store/PlayerContext";
 import { useSettings } from "../../theme/SettingsContext";
 
+type LibraryView = "titles" | "albums" | "artists";
+
+type Group = { key: string; name: string; tracks: Track[]; totalMs: number };
+
+function groupTracks(tracks: Track[], by: "album" | "artist"): Group[] {
+  const map = new Map<string, Track[]>();
+  for (const track of tracks) {
+    const key = (by === "album" ? track.album : track.artist) || "Inconnu";
+    const list = map.get(key) ?? [];
+    list.push(track);
+    map.set(key, list);
+  }
+  return Array.from(map.entries())
+    .map(([name, groupTracksList]) => ({
+      key: name,
+      name,
+      tracks: [...groupTracksList].sort((a, b) => a.title.localeCompare(b.title)),
+      totalMs: groupTracksList.reduce((acc, t) => acc + (t.duration ?? 0), 0),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export default function LibraryScreen() {
-  const { tracks, loading, importing, importFiles } = useLibrary();
+  const { tracks, loading, importing, scanning, importFiles, scanDevice } = useLibrary();
   const { currentTrack, playing, playTrack } = usePlayer();
   const { palette, accent } = useSettings();
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<LibraryView>("titles");
+  const [openGroup, setOpenGroup] = useState<Group | null>(null);
+  const [infoTrack, setInfoTrack] = useState<Track | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -35,6 +64,15 @@ export default function LibraryScreen() {
     );
   }, [tracks, query]);
 
+  const albumGroups = useMemo(() => groupTracks(filtered, "album"), [filtered]);
+  const artistGroups = useMemo(() => groupTracks(filtered, "artist"), [filtered]);
+
+  const visibleTracks = useMemo(() => {
+    if (view === "titles") return filtered;
+    if (!openGroup) return [];
+    return openGroup.tracks.filter((t) => filtered.some((f) => f.id === t.id));
+  }, [view, openGroup, filtered]);
+
   const handleImport = async () => {
     const added = await importFiles();
     if (added > 0) {
@@ -45,10 +83,31 @@ export default function LibraryScreen() {
     }
   };
 
-  const handlePlay = (track: (typeof tracks)[number]) => {
-    playTrack(track, filtered);
+  const handleScan = async () => {
+    const added = await scanDevice();
+    if (added > 0) {
+      Alert.alert(
+        "Scan terminé",
+        `${added} titre${added > 1 ? "s" : ""} trouvé${added > 1 ? "s" : ""} sur ton téléphone 🎉`,
+      );
+    }
+  };
+
+  const handlePlay = (track: Track) => {
+    playTrack(track, visibleTracks.length > 0 ? visibleTracks : filtered);
     router.push("/player");
   };
+
+  const groupLabel = (g: Group) =>
+    `${g.tracks.length} titre${g.tracks.length > 1 ? "s" : ""} · ${formatTime(g.totalMs / 1000)}`;
+
+  const views: { id: LibraryView; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+    { id: "titles", label: "Titres", icon: "musical-notes-outline" },
+    { id: "albums", label: "Albums", icon: "disc-outline" },
+    { id: "artists", label: "Artistes", icon: "mic-outline" },
+  ];
+
+  const showGroupList = view !== "titles" && !openGroup;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]}>
@@ -63,21 +122,38 @@ export default function LibraryScreen() {
               : `${tracks.length} titre${tracks.length > 1 ? "s" : ""} dans ta bibliothèque`}
           </Text>
         </View>
-        <TouchableOpacity
-          style={[styles.importButton, { backgroundColor: accent }]}
-          onPress={handleImport}
-          disabled={importing}
-          activeOpacity={0.8}
-        >
-          {importing ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <>
-              <Ionicons name="add-circle-outline" size={18} color="#fff" />
-              <Text style={styles.importText}>Importer</Text>
-            </>
-          )}
-        </TouchableOpacity>
+        <View style={styles.headerButtons}>
+          <TouchableOpacity
+            style={[styles.scanButton, { borderColor: accent }]}
+            onPress={handleScan}
+            disabled={scanning || importing}
+            activeOpacity={0.8}
+          >
+            {scanning ? (
+              <ActivityIndicator size="small" color={accent} />
+            ) : (
+              <>
+                <Ionicons name="phone-portrait-outline" size={16} color={accent} />
+                <Text style={[styles.scanText, { color: accent }]}>Scanner</Text>
+              </>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.importButton, { backgroundColor: accent }]}
+            onPress={handleImport}
+            disabled={importing || scanning}
+            activeOpacity={0.8}
+          >
+            {importing ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="add-circle-outline" size={18} color="#fff" />
+                <Text style={styles.importText}>Fichiers</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -96,17 +172,70 @@ export default function LibraryScreen() {
         )}
       </View>
 
+      <View style={styles.viewSwitch}>
+        {views.map((v) => {
+          const selected = view === v.id;
+          return (
+            <TouchableOpacity
+              key={v.id}
+              style={[
+                styles.viewChip,
+                selected && { backgroundColor: accent, borderColor: accent },
+                !selected && { borderColor: palette.border },
+              ]}
+              onPress={() => {
+                setView(v.id);
+                setOpenGroup(null);
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons name={v.icon} size={14} color={selected ? "#fff" : palette.textDim} />
+              <Text style={[styles.viewChipText, { color: selected ? "#fff" : palette.textDim }]}>
+                {v.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       {loading ? (
         <ActivityIndicator style={styles.loader} color={accent} />
       ) : tracks.length === 0 ? (
         <EmptyState
           icon="musical-notes-outline"
           title="Ta bibliothèque est vide"
-          subtitle="Appuie sur « Importer » pour ajouter des fichiers audio depuis ton téléphone. Astuce : nomme tes fichiers « Artiste - Titre.mp3 » pour que tout soit bien classé."
+          subtitle="« Scanner » trouve toute la musique déjà sur ton téléphone, ou « Fichiers » pour choisir toi-même. Astuce : nomme tes fichiers « Artiste - Titre.mp3 » pour que tout soit bien classé."
+        />
+      ) : showGroupList ? (
+        <FlatList
+          data={view === "albums" ? albumGroups : artistGroups}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={[styles.groupRow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+              activeOpacity={0.8}
+              onPress={() => setOpenGroup(item)}
+            >
+              <Cover track={item.tracks[0]} size={54} radius={14} />
+              <View style={styles.groupInfo}>
+                <Text numberOfLines={1} style={[styles.groupName, { color: palette.text }]}>
+                  {item.name}
+                </Text>
+                <Text numberOfLines={1} style={[styles.groupMeta, { color: palette.textDim }]}>
+                  {groupLabel(item)}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={palette.textFaint} />
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={
+            <EmptyState icon="search-outline" title="Aucun résultat" subtitle="Essaie un autre mot-clé." />
+          }
         />
       ) : (
         <FlatList
-          data={filtered}
+          data={visibleTracks}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
@@ -115,13 +244,38 @@ export default function LibraryScreen() {
               active={currentTrack?.id === item.id}
               playing={playing && currentTrack?.id === item.id}
               onPress={() => handlePlay(item)}
+              onInfo={() => setInfoTrack(item)}
             />
           )}
+          ListHeaderComponent={
+            openGroup ? (
+              <TouchableOpacity
+                style={styles.backRow}
+                onPress={() => setOpenGroup(null)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="chevron-back" size={18} color={accent} />
+                <Text style={[styles.backText, { color: accent }]}>
+                  {view === "albums" ? "Tous les albums" : "Tous les artistes"}
+                </Text>
+              </TouchableOpacity>
+            ) : undefined
+          }
+          ListHeaderComponentStyle={openGroup ? styles.backWrap : undefined}
           ListEmptyComponent={
             <EmptyState icon="search-outline" title="Aucun résultat" subtitle="Essaie un autre mot-clé." />
           }
         />
       )}
+
+      <TrackInfoModal
+        track={infoTrack}
+        onClose={() => setInfoTrack(null)}
+        onPlay={(track) => {
+          setInfoTrack(null);
+          handlePlay(track);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -135,9 +289,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 8,
+    gap: 10,
   },
   brand: { fontSize: 28, fontWeight: "900", letterSpacing: -0.5 },
   sub: { fontSize: 12.5, marginTop: 2 },
+  headerButtons: { flexDirection: "row", alignItems: "center", gap: 8 },
   importButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -147,6 +303,16 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   importText: { color: "#fff", fontWeight: "700", fontSize: 13.5 },
+  scanButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  scanText: { fontWeight: "700", fontSize: 13 },
   search: {
     flexDirection: "row",
     alignItems: "center",
@@ -159,6 +325,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   searchInput: { flex: 1, fontSize: 14 },
+  viewSwitch: {
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 20,
+    marginBottom: 10,
+  },
+  viewChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 13,
+    borderWidth: 1,
+  },
+  viewChipText: { fontSize: 13, fontWeight: "700" },
+  groupRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  groupInfo: { flex: 1, gap: 2 },
+  groupName: { fontSize: 15.5, fontWeight: "800" },
+  groupMeta: { fontSize: 12.5 },
+  backWrap: { paddingBottom: 6 },
+  backRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+  },
+  backText: { fontSize: 14, fontWeight: "700" },
   loader: { marginTop: 40 },
-  list: { paddingHorizontal: 12, paddingBottom: 140 },
+  list: { paddingHorizontal: 12, paddingBottom: 180 },
 });

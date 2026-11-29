@@ -1,7 +1,9 @@
 import { createAudioPlayer } from "expo-audio";
 import { Directory, File, Paths } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
+import { AssetField, MediaType, Query, requestPermissionsAsync } from "expo-media-library";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { Alert } from "react-native";
 import { loadJson, saveJson } from "../lib/storage";
 import { extractArtwork, clearArtworkFiles } from "../lib/artwork";
 import type { Track } from "../lib/types";
@@ -13,8 +15,10 @@ type LibraryContextValue = {
   tracks: Track[];
   loading: boolean;
   importing: boolean;
+  scanning: boolean;
   refresh: () => Promise<void>;
   importFiles: () => Promise<number>;
+  scanDevice: () => Promise<number>;
   clearLibrary: () => Promise<void>;
 };
 
@@ -75,6 +79,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [loading, setLoading] = useState(true);
   const [importing, setImporting] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,7 +117,9 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       const saved = await loadJson<Track[]>(LIBRARY_KEY, []);
-      const checked = saved.filter((track) => new File(track.uri).exists);
+      const checked = saved.filter(
+        (track) => !track.uri.startsWith("file:") || new File(track.uri).exists,
+      );
       persist(checked);
     } catch {
       // ignore scan issues
@@ -183,9 +190,75 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     }
   }, [persist]);
 
+  const scanDevice = useCallback(async (): Promise<number> => {
+    setScanning(true);
+    try {
+      const permission = await requestPermissionsAsync(false, ["audio"]);
+      if (!permission.granted) {
+        Alert.alert(
+          "Permission refusée",
+          "Music4Fun a besoin d'accéder aux fichiers audio du téléphone pour les trouver. Autorise l'accès dans les réglages.",
+        );
+        return 0;
+      }
+      const assets = await new Query()
+        .eq(AssetField.MEDIA_TYPE, MediaType.AUDIO)
+        .orderBy(AssetField.CREATION_TIME)
+        .exe();
+      const previous = await loadJson<Track[]>(LIBRARY_KEY, []);
+      const existingUris = new Set(previous.map((t) => t.uri));
+      const existing = new Set(previous.map((t) => `${t.title}::${t.artist}::${t.album}`));
+      const added: Track[] = [];
+
+      for (const asset of assets) {
+        try {
+          const info = await asset.getInfo();
+          if (existingUris.has(info.uri)) continue;
+          const { title, artist } = parseName(info.filename ?? "Inconnu");
+          const track: Track = {
+            id: `s${info.id}`,
+            title,
+            artist,
+            album: "Téléphone",
+            uri: info.uri,
+            duration: info.duration ?? null,
+            addedAt: Date.now(),
+          };
+          const dedupe = `${track.title}::${track.artist}::${track.album}`;
+          if (existing.has(dedupe)) continue;
+          existing.add(dedupe);
+          existingUris.add(info.uri);
+          added.push(track);
+        } catch {
+          continue;
+        }
+      }
+
+      if (added.length > 0) {
+        persist([...previous, ...added]);
+        const enriched = await Promise.all(
+          added.map(async (track) => ({
+            ...track,
+            artwork: await extractArtwork(track.id, track.uri),
+          })),
+        );
+        const current = await loadJson<Track[]>(LIBRARY_KEY, []);
+        const byId = new Map(current.map((t) => [t.id, t]));
+        for (const track of enriched) byId.set(track.id, track);
+        persist(Array.from(byId.values()));
+      }
+      return added.length;
+    } catch {
+      return 0;
+    } finally {
+      setScanning(false);
+    }
+  }, [persist]);
+
   const clearLibrary = useCallback(async () => {
     const previous = await loadJson<Track[]>(LIBRARY_KEY, []);
     for (const track of previous) {
+      if (!track.uri.startsWith("file:")) continue;
       try {
         new File(track.uri).delete();
       } catch {
@@ -197,8 +270,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   }, [persist]);
 
   const value = useMemo(
-    () => ({ tracks, loading, importing, refresh, importFiles, clearLibrary }),
-    [tracks, loading, importing, refresh, importFiles, clearLibrary],
+    () => ({ tracks, loading, importing, scanning, refresh, importFiles, scanDevice, clearLibrary }),
+    [tracks, loading, importing, scanning, refresh, importFiles, scanDevice, clearLibrary],
   );
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;

@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hexToRgba } from "../lib/covers";
 import type { Track } from "../lib/types";
 import { useSettings } from "../theme/SettingsContext";
@@ -15,10 +16,15 @@ type Props = {
 
 export function MiniPlayer({ track, playing, progress, onToggle, onOpen }: Props) {
   const { palette, accent } = useSettings();
+  const insets = useSafeAreaInsets();
   if (!track) return null;
 
   return (
-    <TouchableOpacity style={styles.wrap} activeOpacity={0.9} onPress={onOpen}>
+    <TouchableOpacity
+      style={[styles.wrap, { bottom: insets.bottom + 58 }]}
+      activeOpacity={0.9}
+      onPress={onOpen}
+    >
       <View style={[styles.bar, { backgroundColor: hexToRgba(palette.isDark ? "#241F3D" : "#FFFFFF", 0.94), borderColor: palette.border }]}>
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: `${Math.min(100, progress * 100)}%`, backgroundColor: accent }]} />
@@ -45,7 +51,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 12,
     right: 12,
-    bottom: 78,
   },
   bar: {
     flexDirection: "row",

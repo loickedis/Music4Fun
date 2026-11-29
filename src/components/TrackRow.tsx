@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { formatTime } from "../lib/format";
@@ -10,9 +11,10 @@ type Props = {
   active: boolean;
   playing: boolean;
   onPress: () => void;
+  onInfo?: () => void;
 };
 
-export function TrackRow({ track, active, playing, onPress }: Props) {
+export function TrackRow({ track, active, playing, onPress, onInfo }: Props) {
   const { palette, accent } = useSettings();
   return (
     <TouchableOpacity
@@ -37,6 +39,11 @@ export function TrackRow({ track, active, playing, onPress }: Props) {
         </View>
       ) : (
         <Text style={[styles.duration, { color: palette.textFaint }]}>{formatTime(track.duration)}</Text>
+      )}
+      {onInfo && (
+        <TouchableOpacity onPress={onInfo} hitSlop={8} style={styles.infoButton}>
+          <Ionicons name="information-circle-outline" size={20} color={palette.textFaint} />
+        </TouchableOpacity>
       )}
     </TouchableOpacity>
   );
@@ -71,4 +78,5 @@ const styles = StyleSheet.create({
   artist: { fontSize: 12.5 },
   duration: { fontSize: 12, fontVariant: ["tabular-nums"] },
   eq: { flexDirection: "row", alignItems: "flex-end", gap: 2, height: 18 },
+  infoButton: { padding: 4, marginLeft: 2 },
 });

@@ -4,7 +4,8 @@ Lecteur de musique mobile (Expo / React Native, TypeScript) — 100 % local : ta
 
 ## ✨ Fonctionnalités
 
-- **Bibliothèque locale** : importe tes fichiers audio (mp3, m4a, wav, ogg, flac) depuis ton téléphone. Astuce : nomme tes fichiers `Artiste - Titre.mp3` pour un classement automatique.
+- **Bibliothèque locale** : importe tes fichiers audio (mp3, m4a, wav, ogg, flac) un par un, ou **scanne tout le téléphone** d'un coup (les fichiers audio du système sont détectés automatiquement).
+- **Classement Titres / Albums / Artistes** : bascule entre les 3 vues, explore un album ou un artiste, et affiche la fiche d'infos d'un morceau (ℹ️ sur chaque ligne).
 - **Pochettes intégrées** : si ton fichier contient déjà une pochette (ID3v2.2/2.3/2.4 `APIC`/`PIC` pour mp3, `covr` pour m4a, bloc `PICTURE` pour flac), elle est extraite et affichée automatiquement — sinon une pochette générative unique est créée.
 - **Lecteur complet** : lecture, file d'attente, aléatoire, boucle, seekbar tactile, mini-lecteur persistant.
 - **4 thèmes de lecture** : Néon, Verre dépoli, Minimal, Rétro Vinyle (disque qui tourne 🎛️).

@@ -34,7 +34,15 @@
       "expo-audio",
       "expo-image",
       "expo-font",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-media-library",
+        {
+          "granularPermissions": ["audio"],
+          "photosPermission": "Autoriser Music4Fun à accéder à ta médiathèque pour y trouver ta musique.",
+          "savePhotosPermission": "Autoriser Music4Fun à ajouter des fichiers à ta médiathèque."
+        }
+      ]
     ]
   }
 }
