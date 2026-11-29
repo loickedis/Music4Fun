@@ -2,9 +2,18 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as ImageManipulator from "expo-image-manipulator";
 import { base64ToBytes } from "./binary";
 import { decodePngMostSaturatedPixel, type Rgb } from "./png";
-import { extractEmbeddedArt } from "./tags";
+import { readTrackMetaFromUri, type EmbeddedArt } from "./tags";
 
 const ART_DIR = new Directory(Paths.document, "art");
+
+export type TrackTagData = {
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  artwork: string | null;
+};
+
+const EMPTY_TAG_DATA: TrackTagData = { title: null, artist: null, album: null, artwork: null };
 
 export function clearArtworkFiles(): void {
   try {
@@ -14,10 +23,24 @@ export function clearArtworkFiles(): void {
   }
 }
 
-export async function extractArtwork(trackId: string, sourceUri: string): Promise<string | null> {
+export async function extractTrackData(trackId: string, sourceUri: string): Promise<TrackTagData> {
   try {
-    const art = await extractEmbeddedArt(sourceUri);
-    if (!art) return null;
+    const meta = await readTrackMetaFromUri(sourceUri);
+    if (!meta) return EMPTY_TAG_DATA;
+    const artwork = meta.art ? await saveArtwork(trackId, meta.art) : null;
+    return {
+      title: meta.title,
+      artist: meta.artist,
+      album: meta.album,
+      artwork,
+    };
+  } catch {
+    return EMPTY_TAG_DATA;
+  }
+}
+
+async function saveArtwork(trackId: string, art: EmbeddedArt): Promise<string | null> {
+  try {
     if (!ART_DIR.exists) ART_DIR.create({ intermediates: true });
     const dest = new File(ART_DIR, `${trackId}.${art.ext}`);
     dest.create({ overwrite: true });

@@ -5,7 +5,7 @@ import { AssetField, MediaType, Query, requestPermissionsAsync } from "expo-medi
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
 import { loadJson, saveJson } from "../lib/storage";
-import { extractArtwork, clearArtworkFiles } from "../lib/artwork";
+import { extractTrackData, clearArtworkFiles, type TrackTagData } from "../lib/artwork";
 import type { Track } from "../lib/types";
 
 const LIBRARY_KEY = "m4f:library";
@@ -84,19 +84,31 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     loadJson<Track[]>(LIBRARY_KEY, []).then(async (saved) => {
-      const pending = saved.filter((t) => t.artwork === undefined && new File(t.uri).exists);
+      const pending = saved.filter(
+        (t) => t.artwork === undefined && (!t.uri.startsWith("file:") || new File(t.uri).exists),
+      );
       if (pending.length === 0) {
         if (!cancelled) setTracks(saved);
         setLoading(false);
         return;
       }
-      const found = new Map<string, string | null>();
+      const found = new Map<string, TrackTagData>();
       await Promise.all(
         pending.map(async (t) => {
-          found.set(t.id, await extractArtwork(t.id, t.uri));
+          found.set(t.id, await extractTrackData(t.id, t.uri));
         }),
       );
-      const enriched = saved.map((t) => (found.has(t.id) ? { ...t, artwork: found.get(t.id) ?? null } : t));
+      const enriched = saved.map((t) => {
+        const data = found.get(t.id);
+        if (!data) return t;
+        return {
+          ...t,
+          artwork: data.artwork,
+          title: data.title ?? t.title,
+          artist: data.artist ?? t.artist,
+          album: data.album ?? t.album,
+        };
+      });
       if (!cancelled) {
         setTracks(enriched);
         saveJson(LIBRARY_KEY, enriched);
@@ -155,13 +167,16 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           continue;
         }
         const { title, artist } = parseName(name);
+        const trackId = `t${Date.now()}-${added.length}-${Math.floor(Math.random() * 1e6)}`;
+        const tagData = await extractTrackData(trackId, dest.uri);
         const track: Track = {
-          id: `t${Date.now()}-${added.length}-${Math.floor(Math.random() * 1e6)}`,
-          title,
-          artist,
-          album: "Mes imports",
+          id: trackId,
+          title: tagData.title ?? title,
+          artist: tagData.artist ?? artist,
+          album: tagData.album ?? "Mes imports",
           uri: dest.uri,
           duration: null,
+          artwork: tagData.artwork,
           addedAt: Date.now(),
         };
         const dedupe = `${track.title}::${track.artist}::${track.album}`;
@@ -175,8 +190,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         const enriched = await Promise.all(
           added.map(async (track) => ({
             ...track,
-            duration: await probeDuration(track.uri),
-            artwork: await extractArtwork(track.id, track.uri),
+            duration: track.duration ?? (await probeDuration(track.uri)),
           })),
         );
         const current = await loadJson<Track[]>(LIBRARY_KEY, []);
@@ -214,14 +228,16 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         try {
           const info = await asset.getInfo();
           if (existingUris.has(info.uri)) continue;
-          const { title, artist } = parseName(info.filename ?? "Inconnu");
+          const parsed = parseName(info.filename ?? "Inconnu");
+          const tagData = await extractTrackData(`s${info.id}`, info.uri);
           const track: Track = {
             id: `s${info.id}`,
-            title,
-            artist,
-            album: "Téléphone",
+            title: tagData.title ?? parsed.title,
+            artist: tagData.artist ?? parsed.artist,
+            album: tagData.album ?? "Téléphone",
             uri: info.uri,
             duration: info.duration ?? null,
+            artwork: tagData.artwork,
             addedAt: Date.now(),
           };
           const dedupe = `${track.title}::${track.artist}::${track.album}`;
@@ -236,16 +252,6 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
 
       if (added.length > 0) {
         persist([...previous, ...added]);
-        const enriched = await Promise.all(
-          added.map(async (track) => ({
-            ...track,
-            artwork: await extractArtwork(track.id, track.uri),
-          })),
-        );
-        const current = await loadJson<Track[]>(LIBRARY_KEY, []);
-        const byId = new Map(current.map((t) => [t.id, t]));
-        for (const track of enriched) byId.set(track.id, track);
-        persist(Array.from(byId.values()));
       }
       return added.length;
     } catch {
