@@ -129,6 +129,16 @@ function parseTextFrame(frame: Uint8Array): string | null {
   return cleanTagText(decodeTextBytes(frame, 1, frame.length, frame[0]));
 }
 
+function deunsync(data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(data.length);
+  let n = 0;
+  for (let i = 0; i < data.length; i++) {
+    out[n++] = data[i];
+    if (data[i] === 0xff && i + 1 < data.length && data[i + 1] === 0x00) i++;
+  }
+  return out.subarray(0, n);
+}
+
 export function parseId3Tag(tag: Uint8Array, major: number): TrackMeta {
   const meta: TrackMeta = { title: null, artist: null, album: null, art: null };
   let p = 0;
@@ -151,7 +161,12 @@ export function parseId3Tag(tag: Uint8Array, major: number): TrackMeta {
       headerLen = 10;
     }
     if (!/^[A-Z0-9]{3,4}$/.test(id) || frameSize <= 0 || p + headerLen + frameSize > tag.length) break;
-    const frame = tag.subarray(p + headerLen, p + headerLen + frameSize);
+    let frame = tag.subarray(p + headerLen, p + headerLen + frameSize);
+    if (major === 4 && headerLen === 10) {
+      const frameFlags = tag[p + 9];
+      if ((frameFlags & 0x02) !== 0) frame = deunsync(frame);
+      if ((frameFlags & 0x01) !== 0 && frame.length > 4) frame = frame.subarray(4);
+    }
     if (id === "APIC" || id === "PIC") {
       if (!meta.art) meta.art = parseApic(frame, major);
     } else {
@@ -170,7 +185,8 @@ export async function readId3MetaFrom(reader: ByteReader): Promise<TrackMeta | n
   if (major < 2 || major > 4) return null;
   const size = syncsafe(header, 6);
   if (size < 10 || size > MAX_TAG_BYTES) return null;
-  const tag = await reader.read(10, size);
+  let tag = await reader.read(10, size);
+  if ((header[5] & 0x80) !== 0) tag = deunsync(tag);
   return parseId3Tag(tag, major);
 }
 
