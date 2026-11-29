@@ -122,38 +122,39 @@ export default function LibraryScreen() {
               : `${tracks.length} titre${tracks.length > 1 ? "s" : ""} dans ta bibliothèque`}
           </Text>
         </View>
-        <View style={styles.headerButtons}>
-          <TouchableOpacity
-            style={[styles.scanButton, { borderColor: accent }]}
-            onPress={handleScan}
-            disabled={scanning || importing}
-            activeOpacity={0.8}
-          >
-            {scanning ? (
-              <ActivityIndicator size="small" color={accent} />
-            ) : (
-              <>
-                <Ionicons name="phone-portrait-outline" size={16} color={accent} />
-                <Text style={[styles.scanText, { color: accent }]}>Scanner</Text>
-              </>
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.importButton, { backgroundColor: accent }]}
-            onPress={handleImport}
-            disabled={importing || scanning}
-            activeOpacity={0.8}
-          >
-            {importing ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <>
-                <Ionicons name="add-circle-outline" size={18} color="#fff" />
-                <Text style={styles.importText}>Fichiers</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
+      </View>
+
+      <View style={styles.actionRow}>
+        <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: accent }]}
+          onPress={handleScan}
+          disabled={scanning || importing}
+          activeOpacity={0.8}
+        >
+          {scanning ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <>
+              <Ionicons name="phone-portrait-outline" size={17} color="#fff" />
+              <Text style={styles.actionText}>Scanner le téléphone</Text>
+            </>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.actionButton, styles.actionOutline, { borderColor: accent }]}
+          onPress={handleImport}
+          disabled={importing || scanning}
+          activeOpacity={0.8}
+        >
+          {importing ? (
+            <ActivityIndicator size="small" color={accent} />
+          ) : (
+            <>
+              <Ionicons name="folder-open-outline" size={17} color={accent} />
+              <Text style={[styles.actionText, { color: accent }]}>Importer des fichiers</Text>
+            </>
+          )}
+        </TouchableOpacity>
       </View>
 
       <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -293,26 +294,23 @@ const styles = StyleSheet.create({
   },
   brand: { fontSize: 28, fontWeight: "900", letterSpacing: -0.5 },
   sub: { fontSize: 12.5, marginTop: 2 },
-  headerButtons: { flexDirection: "row", alignItems: "center", gap: 8 },
-  importButton: {
+  actionRow: {
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 20,
+    marginBottom: 10,
+  },
+  actionButton: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 15,
   },
-  importText: { color: "#fff", fontWeight: "700", fontSize: 13.5 },
-  scanButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 14,
-    borderWidth: 1.5,
-  },
-  scanText: { fontWeight: "700", fontSize: 13 },
+  actionOutline: { borderWidth: 1.5, backgroundColor: "transparent" },
+  actionText: { color: "#fff", fontWeight: "800", fontSize: 13.5 },
   search: {
     flexDirection: "row",
     alignItems: "center",

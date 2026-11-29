@@ -85,7 +85,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     loadJson<Track[]>(LIBRARY_KEY, []).then(async (saved) => {
       const pending = saved.filter(
-        (t) => t.artwork === undefined && (!t.uri.startsWith("file:") || new File(t.uri).exists),
+        (t) => !t.tagChecked && (!t.uri.startsWith("file:") || new File(t.uri).exists),
       );
       if (pending.length === 0) {
         if (!cancelled) setTracks(saved);
@@ -93,26 +93,25 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const found = new Map<string, TrackTagData>();
-      await Promise.all(
-        pending.map(async (t) => {
-          found.set(t.id, await extractTrackData(t.id, t.uri));
-        }),
-      );
+      for (const t of pending) {
+        if (cancelled) return;
+        found.set(t.id, await extractTrackData(t.id, t.uri));
+      }
+      if (cancelled) return;
       const enriched = saved.map((t) => {
         const data = found.get(t.id);
         if (!data) return t;
         return {
           ...t,
-          artwork: data.artwork,
+          tagChecked: true,
+          artwork: data.artwork ?? (t.artwork ?? null),
           title: data.title ?? t.title,
           artist: data.artist ?? t.artist,
           album: data.album ?? t.album,
         };
       });
-      if (!cancelled) {
-        setTracks(enriched);
-        saveJson(LIBRARY_KEY, enriched);
-      }
+      setTracks(enriched);
+      saveJson(LIBRARY_KEY, enriched);
       setLoading(false);
     });
     return () => {
@@ -177,6 +176,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           uri: dest.uri,
           duration: null,
           artwork: tagData.artwork,
+          tagChecked: true,
           addedAt: Date.now(),
         };
         const dedupe = `${track.title}::${track.artist}::${track.album}`;
@@ -238,6 +238,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
             uri: info.uri,
             duration: info.duration ?? null,
             artwork: tagData.artwork,
+            tagChecked: true,
             addedAt: Date.now(),
           };
           const dedupe = `${track.title}::${track.artist}::${track.album}`;
