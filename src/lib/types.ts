@@ -5,6 +5,7 @@ export type Track = {
   album: string;
   uri: string;
   duration: number | null;
+  artwork?: string | null;
   addedAt: number;
 };
 

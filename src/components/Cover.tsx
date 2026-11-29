@@ -1,4 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
+import { Image } from "expo-image";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { coverFor } from "../lib/covers";
@@ -13,6 +14,20 @@ type Props = {
 
 export function Cover({ track, size, radius = 14, initialSize }: Props) {
   const cover = coverFor(track);
+  if (track.artwork) {
+    return (
+      <View
+        style={[
+          styles.cover,
+          styles.artwork,
+          { width: size, height: size, borderRadius: radius },
+        ]}
+      >
+        <Image source={{ uri: track.artwork }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+        <View style={[styles.gloss, styles.glossSoft, { borderRadius: radius }]} />
+      </View>
+    );
+  }
   return (
     <LinearGradient
       colors={cover.colors}
@@ -32,11 +47,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
+  artwork: {
+    backgroundColor: "#1C1726",
+  },
   gloss: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(255,255,255,0.14)",
     borderBottomWidth: 1,
     borderBottomColor: "rgba(0,0,0,0.12)",
+  },
+  glossSoft: {
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderBottomWidth: 0,
   },
   initial: {
     color: "rgba(255,255,255,0.92)",

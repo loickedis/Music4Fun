@@ -3,6 +3,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { loadJson, saveJson } from "../lib/storage";
+import { extractArtwork, clearArtworkFiles } from "../lib/artwork";
 import type { Track } from "../lib/types";
 
 const LIBRARY_KEY = "m4f:library";
@@ -76,10 +77,30 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [importing, setImporting] = useState(false);
 
   useEffect(() => {
-    loadJson<Track[]>(LIBRARY_KEY, []).then((saved) => {
-      setTracks(saved);
+    let cancelled = false;
+    loadJson<Track[]>(LIBRARY_KEY, []).then(async (saved) => {
+      const pending = saved.filter((t) => t.artwork === undefined && new File(t.uri).exists);
+      if (pending.length === 0) {
+        if (!cancelled) setTracks(saved);
+        setLoading(false);
+        return;
+      }
+      const found = new Map<string, string | null>();
+      await Promise.all(
+        pending.map(async (t) => {
+          found.set(t.id, await extractArtwork(t.id, t.uri));
+        }),
+      );
+      const enriched = saved.map((t) => (found.has(t.id) ? { ...t, artwork: found.get(t.id) ?? null } : t));
+      if (!cancelled) {
+        setTracks(enriched);
+        saveJson(LIBRARY_KEY, enriched);
+      }
       setLoading(false);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const persist = useCallback((next: Track[]) => {
@@ -148,6 +169,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           added.map(async (track) => ({
             ...track,
             duration: await probeDuration(track.uri),
+            artwork: await extractArtwork(track.id, track.uri),
           })),
         );
         const current = await loadJson<Track[]>(LIBRARY_KEY, []);
@@ -170,6 +192,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         // already gone
       }
     }
+    clearArtworkFiles();
     persist([]);
   }, [persist]);
 

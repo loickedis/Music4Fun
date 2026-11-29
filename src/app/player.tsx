@@ -6,11 +6,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Cover } from "../components/Cover";
 import { Visualizer } from "../components/Visualizer";
-import { coverFor, hexToRgba } from "../lib/covers";
+import { hexToRgba } from "../lib/covers";
+import { shade } from "../lib/artwork";
 import { formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlayer } from "../store/PlayerContext";
 import { useSettings } from "../theme/SettingsContext";
+import { useTrackColors } from "../theme/useTrackColors";
 import type { Palette } from "../theme/palettes";
 
 const ART = 280;
@@ -50,10 +52,7 @@ function PlayerBody({
 }) {
   const player = usePlayer();
   const track = player.currentTrack as Track;
-  const colors = useMemo<[string, string]>(() => {
-    if (!dynamicColor) return [accent, shade(accent, -0.55)];
-    return coverFor(track).colors;
-  }, [dynamicColor, accent, track]);
+  const colors = useTrackColors(track, dynamicColor, accent);
 
   const shared: ChromeProps = {
     track,
@@ -104,16 +103,6 @@ type ChromeProps = {
   c1: string;
   c2: string;
 };
-
-function shade(hex: string, amount: number): string {
-  const clean = hex.replace("#", "");
-  const num = parseInt(clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean, 16);
-  const clamp = (v: number) => Math.max(0, Math.min(255, v));
-  const r = clamp(((num >> 16) & 255) * (1 + amount));
-  const g = clamp(((num >> 8) & 255) * (1 + amount));
-  const b = clamp((num & 255) * (1 + amount));
-  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
-}
 
 function SecondaryRow(props: ChromeProps & { panelStyle?: object }) {
   return (

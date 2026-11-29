@@ -1,0 +1,66 @@
+import { Directory, File, Paths } from "expo-file-system";
+import * as ImageManipulator from "expo-image-manipulator";
+import { base64ToBytes } from "./binary";
+import { decodePngMostSaturatedPixel, type Rgb } from "./png";
+import { extractEmbeddedArt } from "./tags";
+
+const ART_DIR = new Directory(Paths.document, "art");
+
+export function clearArtworkFiles(): void {
+  try {
+    if (ART_DIR.exists) ART_DIR.delete();
+  } catch {
+    // ignore
+  }
+}
+
+export async function extractArtwork(trackId: string, sourceUri: string): Promise<string | null> {
+  try {
+    const art = await extractEmbeddedArt(sourceUri);
+    if (!art) return null;
+    if (!ART_DIR.exists) ART_DIR.create({ intermediates: true });
+    const dest = new File(ART_DIR, `${trackId}.${art.ext}`);
+    dest.create({ overwrite: true });
+    await dest.write(art.bytes);
+    return dest.uri;
+  } catch {
+    return null;
+  }
+}
+
+const colorCache = new Map<string, [string, string]>();
+
+export async function dominantColors(artUri: string): Promise<[string, string] | null> {
+  const cached = colorCache.get(artUri);
+  if (cached) return cached;
+  try {
+    const result = await ImageManipulator.manipulateAsync(
+      artUri,
+      [{ resize: { width: 4, height: 4 } }],
+      { format: ImageManipulator.SaveFormat.PNG, base64: true },
+    );
+    const pixel = result.base64 ? decodePngMostSaturatedPixel(base64ToBytes(result.base64)) : null;
+    if (!pixel) return null;
+    const base = rgbToHex(pixel);
+    const pair: [string, string] = [base, shade(base, -0.55)];
+    colorCache.set(artUri, pair);
+    return pair;
+  } catch {
+    return null;
+  }
+}
+
+function rgbToHex([r, g, b]: Rgb): string {
+  const part = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  return `#${part(r)}${part(g)}${part(b)}`;
+}
+
+export function shade(hex: string, amount: number): string {
+  const clean = hex.replace("#", "");
+  const num = parseInt(clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean, 16);
+  const clamp = (v: number) => Math.max(0, Math.min(255, v));
+  const r = clamp(((num >> 16) & 255) * (1 + amount));
+  const g = clamp(((num >> 8) & 255) * (1 + amount));
+  const b = clamp((num & 255) * (1 + amount));
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
