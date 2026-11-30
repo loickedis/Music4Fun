@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
 import { File, Paths } from "expo-file-system";
 import React from "react";
@@ -204,7 +205,7 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={[styles.footer, { color: palette.textFaint }]}>
-          Music4Fun · 100 % local, tes données ne quittent jamais ton téléphone 💜
+          {`Music4Fun v${Constants.expoConfig?.version ?? "?"} · build ${Constants.expoConfig?.android?.versionCode ?? "?"}\n100 % local, tes données ne quittent jamais ton téléphone 💜`}
         </Text>
         <View style={{ height: 140 }} />
       </ScrollView>

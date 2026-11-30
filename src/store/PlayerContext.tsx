@@ -1,4 +1,10 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatus } from "expo-audio";
+import {
+  createAudioPlayer,
+  requestNotificationPermissionsAsync,
+  setAudioModeAsync,
+  type AudioPlayer,
+  type AudioStatus,
+} from "expo-audio";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Track } from "../lib/types";
 import { useStats } from "./StatsContext";
@@ -102,6 +108,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       interruptionMode: "doNotMix",
       shouldPlayInBackground: true,
     }).catch(() => undefined);
+    requestNotificationPermissionsAsync().catch(() => undefined);
     const player = createAudioPlayer(null, { updateInterval: 250 });
     playerRef.current = player;
     return () => {
