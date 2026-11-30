@@ -23,6 +23,13 @@ export type PlayEvent = {
 
 export type Period = "day" | "week" | "month" | "year";
 
+export type Playlist = {
+  id: string;
+  name: string;
+  trackIds: string[];
+  createdAt: number;
+};
+
 export type AppearanceMode = "dark" | "light" | "system";
 
 export type PlaybackThemeId = "neon" | "glass" | "minimal" | "retro";

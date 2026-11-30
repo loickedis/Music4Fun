@@ -36,6 +36,12 @@
       "expo-font",
       "expo-asset",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Autoriser Music4Fun à accéder à tes photos pour choisir une image de fond."
+        }
+      ],
+      [
         "expo-media-library",
         {
           "granularPermissions": ["audio"],

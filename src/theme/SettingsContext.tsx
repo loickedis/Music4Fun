@@ -11,6 +11,7 @@ type SettingsState = {
   accentId: AccentId;
   playbackTheme: PlaybackThemeId;
   dynamicColor: boolean;
+  backgroundImage: string | null;
 };
 
 const DEFAULTS: SettingsState = {
@@ -18,6 +19,7 @@ const DEFAULTS: SettingsState = {
   accentId: "violet",
   playbackTheme: "neon",
   dynamicColor: true,
+  backgroundImage: null,
 };
 
 type SettingsContextValue = SettingsState & {
@@ -29,6 +31,7 @@ type SettingsContextValue = SettingsState & {
   setAccentId: (id: AccentId) => void;
   setPlaybackTheme: (id: PlaybackThemeId) => void;
   setDynamicColor: (enabled: boolean) => void;
+  setBackgroundImage: (uri: string | null) => void;
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -54,16 +57,26 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<SettingsContextValue>(() => {
     const isDark = state.mode === "system" ? systemScheme !== "light" : state.mode === "dark";
     const accent = accentOf(state.accentId);
+    const base = isDark ? DARK : LIGHT;
+    const palette: Palette = state.backgroundImage
+      ? {
+          ...base,
+          bg: isDark ? "rgba(11,9,16,0.74)" : "rgba(247,245,252,0.88)",
+          bgElevated: isDark ? "rgba(21,18,33,0.9)" : "rgba(255,255,255,0.92)",
+          surface: isDark ? "rgba(28,24,48,0.86)" : "rgba(255,255,255,0.9)",
+        }
+      : base;
     return {
       ...state,
       isDark,
-      palette: isDark ? DARK : LIGHT,
+      palette,
       accent: accent.hex,
       accentDim: accent.dim,
       setMode: (mode) => update({ mode }),
       setAccentId: (accentId) => update({ accentId }),
       setPlaybackTheme: (playbackTheme) => update({ playbackTheme }),
       setDynamicColor: (dynamicColor) => update({ dynamicColor }),
+      setBackgroundImage: (backgroundImage) => update({ backgroundImage }),
     };
   }, [state, systemScheme, update]);
 

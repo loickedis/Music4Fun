@@ -1,4 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import { File, Paths } from "expo-file-system";
 import React from "react";
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -27,6 +29,32 @@ export default function SettingsScreen() {
       { text: "Effacer", style: "destructive", onPress: () => void clearStats() },
     ]);
   };
+
+  const pickBackground = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert(
+        "Permission refusée",
+        "Music4Fun a besoin d'accéder à tes photos pour choisir une image de fond.",
+      );
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.8,
+      allowsMultipleSelection: false,
+    });
+    if (result.canceled || result.assets.length === 0) return;
+    try {
+      const dest = new File(Paths.document, "background.jpg");
+      await new File(result.assets[0].uri).copy(dest, { overwrite: true });
+      settings.setBackgroundImage(dest.uri);
+    } catch {
+      Alert.alert("Oups", "Impossible d'utiliser cette image.");
+    }
+  };
+
+  const removeBackground = () => settings.setBackgroundImage(null);
 
   const confirmLibrary = () => {
     Alert.alert(
@@ -118,6 +146,41 @@ export default function SettingsScreen() {
           })}
         </View>
 
+        <SectionTitle>Image de fond</SectionTitle>
+        <View style={[styles.inlineCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <View style={styles.inlineTextWrap}>
+            <Text style={[styles.inlineTitle, { color: palette.text }]}>Fond personnalisé</Text>
+            <Text style={[styles.inlineSubtitle, { color: palette.textDim }]}>
+              {settings.backgroundImage
+                ? "Ton image habille toute l'app."
+                : "Choisis une photo pour habiller toute l'app."}
+            </Text>
+          </View>
+          {settings.backgroundImage ? (
+            <View style={styles.bgActions}>
+              <TouchableOpacity
+                style={[styles.bgChange, { borderColor: accent }]}
+                onPress={() => void pickBackground()}
+                hitSlop={6}
+              >
+                <Text style={[styles.bgChangeText, { color: accent }]}>Changer</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={removeBackground} hitSlop={6}>
+                <Ionicons name="trash-outline" size={19} color="#F87171" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.bgChoose, { backgroundColor: accent }]}
+              onPress={() => void pickBackground()}
+              hitSlop={6}
+            >
+              <Ionicons name="image-outline" size={15} color="#fff" />
+              <Text style={styles.bgChooseText}>Choisir</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
         <SectionTitle>Données</SectionTitle>
         <View style={[styles.inlineCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <View style={styles.inlineTextWrap}>
@@ -207,6 +270,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 10,
   },
+  bgActions: { flexDirection: "row", alignItems: "center", gap: 12 },
+  bgChange: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  bgChangeText: { fontWeight: "800", fontSize: 13 },
+  bgChoose: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
+  bgChooseText: { color: "#fff", fontWeight: "800", fontSize: 13 },
   inlineTextWrap: { flex: 1, gap: 2 },
   inlineTitle: { fontSize: 14.5, fontWeight: "700" },
   inlineSubtitle: { fontSize: 12, lineHeight: 16 },

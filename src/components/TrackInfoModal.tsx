@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useState } from "react";
+import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
+import { usePlaylists } from "../store/PlaylistsContext";
 import { useSettings } from "../theme/SettingsContext";
 import { Cover } from "./Cover";
 
@@ -13,20 +14,24 @@ type Props = {
 };
 
 function artworkStatus(track: Track): string {
-  if (track.artwork) return "Int\u00e9gr\u00e9e au fichier \u2728";
-  if (!track.tagChecked) return "Essai en cours \u2014 relance l'app";
+  if (track.artwork) return "Intégrée au fichier ✨";
+  if (!track.tagChecked) return "Essai en cours — relance l'app";
   if ((track.tagFails ?? 0) >= 3) return "Fichier illisible";
-  return "Aucune pochette int\u00e9gr\u00e9e";
+  return "Aucune pochette intégrée";
 }
 
 function sourceLabel(track: Track): string {
-  if (track.uri.startsWith("content:")) return "T\u00e9l\u00e9phone (MediaStore)";
+  if (track.uri.startsWith("content:")) return "Téléphone (MediaStore)";
   if (track.uri.includes("/music/")) return "Copie locale";
-  return "Fichier import\u00e9";
+  return "Fichier importé";
 }
 
 export function TrackInfoModal({ track, onClose, onPlay }: Props) {
   const { palette, accent } = useSettings();
+  const { playlists, addTrackTo, createPlaylist } = usePlaylists();
+  const [chooserVisible, setChooserVisible] = useState(false);
+  const [quickName, setQuickName] = useState("");
+
   if (!track) return null;
 
   const added = new Date(track.addedAt).toLocaleDateString("fr-FR", {
@@ -44,10 +49,24 @@ export function TrackInfoModal({ track, onClose, onPlay }: Props) {
     ["Source", sourceLabel(track)],
   ];
 
+  const closeAll = () => {
+    setChooserVisible(false);
+    setQuickName("");
+    onClose();
+  };
+
+  const quickCreate = () => {
+    const name = quickName.trim();
+    if (!name) return;
+    createPlaylist(name, [track.id]);
+    setQuickName("");
+    setChooserVisible(false);
+  };
+
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent animationType="slide" onRequestClose={closeAll}>
       <View style={[styles.backdrop, { backgroundColor: "rgba(8,6,14,0.6)" }]}>
-        <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={closeAll} />
         <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
           <View style={styles.grabber}>
             <View style={[styles.grabberBar, { backgroundColor: palette.border }]} />
@@ -85,13 +104,83 @@ export function TrackInfoModal({ track, onClose, onPlay }: Props) {
             <TouchableOpacity
               style={[styles.closeButton, { borderColor: palette.border }]}
               activeOpacity={0.85}
-              onPress={onClose}
+              onPress={closeAll}
             >
               <Text style={[styles.closeText, { color: palette.textDim }]}>Fermer</Text>
             </TouchableOpacity>
           </View>
+          <TouchableOpacity
+            style={[styles.playlistButton, { borderColor: accent }]}
+            activeOpacity={0.85}
+            onPress={() => setChooserVisible(true)}
+          >
+            <Ionicons name="add-circle-outline" size={17} color={accent} />
+            <Text style={[styles.playlistButtonText, { color: accent }]}>Ajouter à une playlist</Text>
+          </TouchableOpacity>
         </View>
       </View>
+
+      <Modal visible={chooserVisible} transparent animationType="slide" onRequestClose={() => setChooserVisible(false)}>
+        <View style={[styles.backdrop, { backgroundColor: "rgba(8,6,14,0.6)" }]}>
+          <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={() => setChooserVisible(false)} />
+          <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
+            <View style={styles.grabber}>
+              <View style={[styles.grabberBar, { backgroundColor: palette.border }]} />
+            </View>
+            <Text style={[styles.chooserTitle, { color: palette.text }]}>Ajouter à une playlist</Text>
+            <View style={[styles.chooserList, { maxHeight: 260 }]}>
+              {playlists.length === 0 ? (
+                <Text style={[styles.chooserEmpty, { color: palette.textDim }]}>
+                  Aucune playlist pour l&apos;instant — crée-la ci-dessous.
+                </Text>
+              ) : (
+                playlists.map((p) => {
+                  const already = p.trackIds.includes(track.id);
+                  return (
+                    <TouchableOpacity
+                      key={p.id}
+                      style={[styles.chooserRow, { borderColor: palette.border }]}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        addTrackTo(p.id, track.id);
+                        setChooserVisible(false);
+                      }}
+                    >
+                      <Ionicons name="musical-notes" size={17} color={accent} />
+                      <Text numberOfLines={1} style={[styles.chooserName, { color: palette.text }]}>
+                        {p.name}
+                      </Text>
+                      {already ? (
+                        <Ionicons name="checkmark" size={17} color={accent} />
+                      ) : (
+                        <Ionicons name="add" size={17} color={palette.textFaint} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </View>
+            <View style={styles.quickRow}>
+              <TextInput
+                value={quickName}
+                onChangeText={setQuickName}
+                placeholder="Ou crée une nouvelle playlist…"
+                placeholderTextColor={palette.textFaint}
+                style={[styles.quickInput, { backgroundColor: palette.surface, borderColor: palette.border, color: palette.text }]}
+                maxLength={60}
+                onSubmitEditing={quickCreate}
+              />
+              <TouchableOpacity
+                style={[styles.quickOk, { backgroundColor: quickName.trim() ? accent : palette.surfaceAlt }]}
+                disabled={!quickName.trim()}
+                onPress={quickCreate}
+              >
+                <Ionicons name="checkmark" size={17} color={quickName.trim() ? "#fff" : palette.textFaint} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 }
@@ -144,4 +233,43 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   closeText: { fontWeight: "700", fontSize: 14 },
+  playlistButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    marginTop: 10,
+  },
+  playlistButtonText: { fontWeight: "800", fontSize: 14 },
+  chooserTitle: { fontSize: 16, fontWeight: "900", paddingBottom: 12 },
+  chooserList: { gap: 8 },
+  chooserEmpty: { fontSize: 13.5, paddingBottom: 6 },
+  chooserRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    borderRadius: 13,
+    borderWidth: 1,
+  },
+  chooserName: { flex: 1, fontSize: 14, fontWeight: "700" },
+  quickRow: { flexDirection: "row", gap: 8, marginTop: 12 },
+  quickInput: {
+    flex: 1,
+    borderRadius: 13,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    fontSize: 13.5,
+  },
+  quickOk: {
+    width: 44,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

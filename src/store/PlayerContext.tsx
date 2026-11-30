@@ -60,6 +60,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       if (player) {
         player.replace({ uri: track.uri });
         player.play();
+        try {
+          player.setActiveForLockScreen(
+            true,
+            {
+              title: track.title,
+              artist: track.artist,
+              albumTitle: track.album,
+              artworkUrl: track.artwork ?? undefined,
+            },
+            { showNextTrack: true, showPreviousTrack: true },
+          );
+        } catch {
+          // lock screen controls are optional
+        }
       }
       setPlaying(true);
     },
@@ -75,12 +89,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           nextIndex = Math.floor(Math.random() * q.length);
         } while (nextIndex === i);
       }
-      if (nextIndex < 0) nextIndex = 0;
-      if (nextIndex >= q.length) {
-        setPlaying(false);
-        setCurrentTime(0);
-        return;
-      }
+      nextIndex = ((nextIndex % q.length) + q.length) % q.length;
       setIndex(nextIndex);
       loadTrack(q[nextIndex]);
     },
@@ -88,7 +97,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    setAudioModeAsync({ playsInSilentMode: true, interruptionMode: "doNotMix" }).catch(() => undefined);
+    setAudioModeAsync({
+      playsInSilentMode: true,
+      interruptionMode: "doNotMix",
+      shouldPlayInBackground: true,
+    }).catch(() => undefined);
     const player = createAudioPlayer(null, { updateInterval: 250 });
     playerRef.current = player;
     return () => {
@@ -169,7 +182,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [currentTrack]);
 
   const next = useCallback(() => {
-    playAt(queue, index + 1, shuffle);
+    if (queue.length === 0) return;
+    playAt(queue, (index + 1) % queue.length, shuffle);
   }, [playAt, queue, index, shuffle]);
 
   const prev = useCallback(() => {
@@ -178,7 +192,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       player.seekTo(0);
       return;
     }
-    playAt(queue, index - 1, false);
+    if (queue.length === 0) return;
+    playAt(queue, (index - 1 + queue.length) % queue.length, false);
   }, [playAt, queue, index]);
 
   const seek = useCallback((seconds: number) => {

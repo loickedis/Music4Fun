@@ -32,6 +32,13 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
+          name="playlists"
+          options={{
+            title: "Playlists",
+            tabBarIcon: ({ color, size }) => <Ionicons name="albums-outline" size={size} color={(color as string) ?? undefined} />,
+          }}
+        />
+        <Tabs.Screen
           name="stats"
           options={{
             title: "Stats",
