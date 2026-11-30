@@ -20,6 +20,7 @@ type LibraryContextValue = {
   tagging: { done: number; total: number } | null;
   scanProgress: { done: number; total: number } | null;
   refresh: () => Promise<void>;
+  toggleLike: (trackId: string) => void;
   importFiles: () => Promise<number>;
   scanDevice: () => Promise<number>;
   clearLibrary: () => Promise<void>;
@@ -76,13 +77,34 @@ async function extractViaTmpCopy(trackId: string, sourceUri: string): Promise<Tr
 }
 
 async function extractFromCandidates(trackId: string, candidates: string[]): Promise<TrackTagData> {
+  let best: TrackTagData = { ...NO_TAG_DATA };
   for (const uri of candidates) {
     const direct = await extractTrackData(trackId, uri);
-    if (direct.read) return direct;
+    if (direct.read && direct.artwork) return direct;
+    if (direct.read && !best.read) best = direct;
     const viaCopy = await extractViaTmpCopy(trackId, uri);
-    if (viaCopy.read) return viaCopy;
+    if (viaCopy.read && viaCopy.artwork) return viaCopy;
+    if (viaCopy.read && !best.read) best = viaCopy;
   }
-  return { ...NO_TAG_DATA };
+  return best;
+}
+
+async function extractViaRescueCopy(trackId: string, sourceUri: string): Promise<TrackTagData> {
+  try {
+    if (!MUSIC_DIR.exists) MUSIC_DIR.create({ intermediates: true });
+    const dest = new File(MUSIC_DIR, `${trackId}-rescue.${extensionOf(sourceUri)}`);
+    if (sourceUri.startsWith("content:")) {
+      await LegacyFileSystem.copyAsync({ from: sourceUri, to: dest.uri });
+    } else if (sourceUri.startsWith("file:")) {
+      await new File(sourceUri).copy(dest, { overwrite: true });
+    } else {
+      return { ...NO_TAG_DATA };
+    }
+    if (!dest.exists || dest.size === 0) return { ...NO_TAG_DATA };
+    return await extractTrackData(trackId, dest.uri);
+  } catch {
+    return { ...NO_TAG_DATA };
+  }
 }
 
 async function probeDuration(uri: string): Promise<number | null> {
@@ -132,7 +154,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         if (t.uri.startsWith("file:") && !new File(t.uri).exists) return false;
         if (t.artwork) return false;
         if (!t.tagChecked) return true;
-        return t.tagFails === undefined || t.tagFails >= 2;
+        if (t.tagFails === undefined || t.tagFails >= 2) return true;
+        return !t.artTried;
       });
       if (pending.length === 0 || cancelled) return;
       if (!cancelled) setTagging({ done: 0, total: pending.length });
@@ -151,7 +174,11 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           }
           candidates.push(`content://media/external/audio/media/${t.id.slice(1)}`);
         }
-        const data = await extractFromCandidates(t.id, candidates);
+        let data = await extractFromCandidates(t.id, candidates);
+        if (!data.artwork && t.uri.startsWith("content:")) {
+          const rescued = await extractViaRescueCopy(t.id, t.uri);
+          if (rescued.artwork || (!data.read && rescued.read)) data = rescued;
+        }
         const i = index.get(t.id);
         if (i === undefined) continue;
         const fails = (t.tagFails ?? 0) + 1;
@@ -159,6 +186,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           ...t,
           tagChecked: data.read || fails >= 3,
           tagFails: data.read ? 0 : fails,
+          tagDetail: data.detail,
+          artTried: true,
           artwork: data.artwork ?? (t.artwork ?? null),
           title: data.title ?? t.title,
           artist: data.artist ?? t.artist,
@@ -199,6 +228,17 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     }
   }, [persist]);
+
+  const toggleLike = useCallback(
+    (trackId: string) => {
+      setTracks((prev) => {
+        const next = prev.map((t) => (t.id === trackId ? { ...t, liked: !t.liked } : t));
+        saveJson(LIBRARY_KEY, next);
+        return next;
+      });
+    },
+    [],
+  );
 
   const importFiles = useCallback(async (): Promise<number> => {
     setImporting(true);
@@ -305,7 +345,11 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           if (!info.uri.startsWith("content:")) {
             candidates.push(`content://media/external/audio/media/${info.id}`);
           }
-          const tagData = await extractFromCandidates(trackId, candidates);
+          let tagData = await extractFromCandidates(trackId, candidates);
+          if (!tagData.artwork) {
+            const rescued = await extractViaRescueCopy(trackId, info.uri);
+            if (rescued.artwork || (!tagData.read && rescued.read)) tagData = rescued;
+          }
           if (!tagData.read) unreadable++;
           const track: Track = {
             id: trackId,
@@ -316,6 +360,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
             duration: info.duration ?? null,
             artwork: tagData.artwork,
             tagChecked: tagData.read,
+            tagDetail: tagData.detail,
+            artTried: true,
             addedAt: Date.now(),
           };
           const dedupe = `${track.title}::${track.artist}::${track.album}`;
@@ -373,8 +419,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   }, [persist]);
 
   const value = useMemo(
-    () => ({ tracks, loading, importing, scanning, tagging, scanProgress, refresh, importFiles, scanDevice, clearLibrary }),
-    [tracks, loading, importing, scanning, tagging, scanProgress, refresh, importFiles, scanDevice, clearLibrary],
+    () => ({ tracks, loading, importing, scanning, tagging, scanProgress, refresh, toggleLike, importFiles, scanDevice, clearLibrary }),
+    [tracks, loading, importing, scanning, tagging, scanProgress, refresh, toggleLike, importFiles, scanDevice, clearLibrary],
   );
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;

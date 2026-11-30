@@ -2,7 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as ImageManipulator from "expo-image-manipulator";
 import { base64ToBytes } from "./binary";
 import { decodePngMostSaturatedPixel, type Rgb } from "./png";
-import { readTrackMetaFromUri, type EmbeddedArt } from "./tags";
+import { readTrackMetaFromUriDetailed, type EmbeddedArt } from "./tags";
 
 const ART_DIR = new Directory(Paths.document, "art");
 
@@ -12,7 +12,14 @@ export type TrackTagData = {
   album: string | null;
   artwork: string | null;
   read: boolean;
+  detail?: string;
 };
+
+function formatBytes(n: number): string {
+  if (n <= 0) return "0 o";
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} Ko`;
+  return `${(n / (1024 * 1024)).toFixed(1)} Mo`;
+}
 
 const EMPTY_TAG_DATA: TrackTagData = {
   title: null,
@@ -32,8 +39,16 @@ export function clearArtworkFiles(): void {
 
 export async function extractTrackData(trackId: string, sourceUri: string): Promise<TrackTagData> {
   try {
-    const meta = await readTrackMetaFromUri(sourceUri);
-    if (!meta) return { ...EMPTY_TAG_DATA };
+    const result = await readTrackMetaFromUriDetailed(sourceUri);
+    const meta = result.meta;
+    if (!meta) {
+      return {
+        ...EMPTY_TAG_DATA,
+        detail: result.method
+          ? `${result.method} · ${formatBytes(result.bytes)} lus`
+          : "fichier inaccessible",
+      };
+    }
     const artwork = meta.art ? await saveArtwork(trackId, meta.art) : null;
     return {
       title: meta.title,
@@ -41,9 +56,12 @@ export async function extractTrackData(trackId: string, sourceUri: string): Prom
       album: meta.album,
       artwork,
       read: true,
+      detail: `${result.method ?? "fichier"} · ${formatBytes(result.bytes)} lus${
+        meta.art ? " · image trouvée" : " · pas d'image dans le tag"
+      }`,
     };
   } catch {
-    return EMPTY_TAG_DATA;
+    return { ...EMPTY_TAG_DATA, detail: "erreur de lecture" };
   }
 }
 

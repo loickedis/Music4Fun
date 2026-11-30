@@ -12,9 +12,10 @@ type Props = {
   playing: boolean;
   onPress: () => void;
   onInfo?: () => void;
+  onLike?: () => void;
 };
 
-export function TrackRow({ track, active, playing, onPress, onInfo }: Props) {
+export function TrackRow({ track, active, playing, onPress, onInfo, onLike }: Props) {
   const { palette, accent } = useSettings();
   return (
     <TouchableOpacity
@@ -39,6 +40,15 @@ export function TrackRow({ track, active, playing, onPress, onInfo }: Props) {
         </View>
       ) : (
         <Text style={[styles.duration, { color: palette.textFaint }]}>{formatTime(track.duration)}</Text>
+      )}
+      {onLike && (
+        <TouchableOpacity onPress={onLike} hitSlop={8} style={styles.infoButton}>
+          <Ionicons
+            name={track.liked ? "heart" : "heart-outline"}
+            size={19}
+            color={track.liked ? "#FB7185" : palette.textFaint}
+          />
+        </TouchableOpacity>
       )}
       {onInfo && (
         <TouchableOpacity onPress={onInfo} hitSlop={8} style={styles.infoButton}>

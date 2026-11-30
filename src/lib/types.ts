@@ -8,6 +8,9 @@ export type Track = {
   artwork?: string | null;
   tagChecked?: boolean;
   tagFails?: number;
+  tagDetail?: string;
+  artTried?: boolean;
+  liked?: boolean;
   addedAt: number;
 };
 

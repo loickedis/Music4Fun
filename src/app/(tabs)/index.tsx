@@ -22,7 +22,7 @@ import { useLibrary } from "../../store/LibraryContext";
 import { usePlayer } from "../../store/PlayerContext";
 import { useSettings } from "../../theme/SettingsContext";
 
-type LibraryView = "titles" | "albums" | "artists";
+type LibraryView = "titles" | "liked" | "albums" | "artists";
 
 type Group = { key: string; name: string; tracks: Track[]; totalMs: number };
 
@@ -45,7 +45,7 @@ function groupTracks(tracks: Track[], by: "album" | "artist"): Group[] {
 }
 
 export default function LibraryScreen() {
-  const { tracks, loading, importing, scanning, tagging, scanProgress, importFiles, scanDevice } = useLibrary();
+  const { tracks, loading, importing, scanning, tagging, scanProgress, toggleLike, importFiles, scanDevice } = useLibrary();
   const { currentTrack, playing, playTrack } = usePlayer();
   const { palette, accent } = useSettings();
   const [query, setQuery] = useState("");
@@ -64,14 +64,16 @@ export default function LibraryScreen() {
     );
   }, [tracks, query]);
 
+  const likedTracks = useMemo(() => filtered.filter((t) => t.liked), [filtered]);
   const albumGroups = useMemo(() => groupTracks(filtered, "album"), [filtered]);
   const artistGroups = useMemo(() => groupTracks(filtered, "artist"), [filtered]);
 
   const visibleTracks = useMemo(() => {
     if (view === "titles") return filtered;
+    if (view === "liked") return likedTracks;
     if (!openGroup) return [];
     return openGroup.tracks.filter((t) => filtered.some((f) => f.id === t.id));
-  }, [view, openGroup, filtered]);
+  }, [view, openGroup, filtered, likedTracks]);
 
   const handleImport = async () => {
     const added = await importFiles();
@@ -103,11 +105,12 @@ export default function LibraryScreen() {
 
   const views: { id: LibraryView; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { id: "titles", label: "Titres", icon: "musical-notes-outline" },
+    { id: "liked", label: "Favoris", icon: "heart-outline" },
     { id: "albums", label: "Albums", icon: "disc-outline" },
     { id: "artists", label: "Artistes", icon: "mic-outline" },
   ];
 
-  const showGroupList = view !== "titles" && !openGroup;
+  const showGroupList = view !== "titles" && view !== "liked" && !openGroup;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]}>
@@ -208,6 +211,12 @@ export default function LibraryScreen() {
 
       {loading ? (
         <ActivityIndicator style={styles.loader} color={accent} />
+      ) : view === "liked" && likedTracks.length === 0 ? (
+        <EmptyState
+          icon="heart-outline"
+          title="Aucun favori"
+          subtitle="Touche le cœur d'un morceau pour le retrouver ici."
+        />
       ) : tracks.length === 0 ? (
         <EmptyState
           icon="musical-notes-outline"
@@ -252,6 +261,7 @@ export default function LibraryScreen() {
               active={currentTrack?.id === item.id}
               playing={playing && currentTrack?.id === item.id}
               onPress={() => handlePlay(item)}
+              onLike={() => toggleLike(item.id)}
               onInfo={() => setInfoTrack(item)}
             />
           )}
@@ -279,6 +289,7 @@ export default function LibraryScreen() {
       <TrackInfoModal
         track={infoTrack}
         onClose={() => setInfoTrack(null)}
+        onToggleLike={(track) => toggleLike(track.id)}
         onPlay={(track) => {
           setInfoTrack(null);
           handlePlay(track);

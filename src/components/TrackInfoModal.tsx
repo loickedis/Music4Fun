@@ -11,13 +11,15 @@ type Props = {
   track: Track | null;
   onClose: () => void;
   onPlay: (track: Track) => void;
+  onToggleLike?: (track: Track) => void;
 };
 
 function artworkStatus(track: Track): string {
+  const extra = track.tagDetail ? ` (${track.tagDetail})` : "";
   if (track.artwork) return "Intégrée au fichier ✨";
-  if (!track.tagChecked) return "Essai en cours — relance l'app";
-  if ((track.tagFails ?? 0) >= 3) return "Fichier illisible";
-  return "Aucune pochette intégrée";
+  if (!track.tagChecked) return `Essai en cours — relance l'app${extra}`;
+  if ((track.tagFails ?? 0) >= 3) return `Fichier illisible${extra}`;
+  return `Aucune pochette intégrée${extra}`;
 }
 
 function sourceLabel(track: Track): string {
@@ -26,7 +28,7 @@ function sourceLabel(track: Track): string {
   return "Fichier importé";
 }
 
-export function TrackInfoModal({ track, onClose, onPlay }: Props) {
+export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) {
   const { palette, accent } = useSettings();
   const { playlists, addTrackTo, createPlaylist } = usePlaylists();
   const [chooserVisible, setChooserVisible] = useState(false);
@@ -100,6 +102,17 @@ export function TrackInfoModal({ track, onClose, onPlay }: Props) {
             >
               <Ionicons name="play" size={18} color="#fff" />
               <Text style={styles.playText}>Lire</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.likeButton, { borderColor: track.liked ? "#FB7185" : palette.border }]}
+              activeOpacity={0.85}
+              onPress={() => onToggleLike?.(track)}
+            >
+              <Ionicons
+                name={track.liked ? "heart" : "heart-outline"}
+                size={19}
+                color={track.liked ? "#FB7185" : palette.textDim}
+              />
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.closeButton, { borderColor: palette.border }]}
@@ -224,6 +237,13 @@ const styles = StyleSheet.create({
     borderRadius: 15,
   },
   playText: { color: "#fff", fontWeight: "800", fontSize: 14.5 },
+  likeButton: {
+    width: 52,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   closeButton: {
     paddingHorizontal: 20,
     paddingVertical: 13,
