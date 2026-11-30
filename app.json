@@ -29,7 +29,12 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [
+    "extra": {
+    "eas": {
+      "projectId": "98931871-e37a-41b0-81e7-d87c3c647efd"
+    }
+  },
+  "plugins": [
       "expo-router",
       "expo-audio",
       "expo-image",
