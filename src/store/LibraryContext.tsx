@@ -1,7 +1,7 @@
 import { createAudioPlayer } from "expo-audio";
 import { Directory, File, Paths } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
-import { AssetField, MediaType, Query, getAssetInfoAsync, requestPermissionsAsync } from "expo-media-library";
+import { AssetField, MediaType, Query, requestPermissionsAsync } from "expo-media-library";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { loadJson, saveJson } from "../lib/storage";
@@ -92,7 +92,8 @@ async function extractFromCandidates(trackId: string, candidates: string[]): Pro
 async function extractViaRescueCopy(trackId: string, sourceUri: string): Promise<TrackTagData> {
   try {
     if (!MUSIC_DIR.exists) MUSIC_DIR.create({ intermediates: true });
-    const dest = new File(MUSIC_DIR, `${trackId}-rescue.${extensionOf(sourceUri)}`);
+    const safeId = trackId.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const dest = new File(MUSIC_DIR, `${safeId}-rescue.${extensionOf(sourceUri)}`);
     if (sourceUri.startsWith("content:")) {
       await LegacyFileSystem.copyAsync({ from: sourceUri, to: dest.uri });
     } else if (sourceUri.startsWith("file:")) {
@@ -166,13 +167,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         const candidates = [t.uri];
         if (t.id.startsWith("s")) {
-          try {
-            const full = await getAssetInfoAsync(t.id.slice(1));
-            if (full.localUri) candidates.unshift(full.localUri);
-          } catch {
-            // info lookup failed
-          }
-          candidates.push(`content://media/external/audio/media/${t.id.slice(1)}`);
+          candidates.push(t.id.slice(1));
         }
         let data = await extractFromCandidates(t.id, candidates);
         if (!data.artwork && t.uri.startsWith("content:")) {
@@ -335,16 +330,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           const trackId = `s${info.id}`;
           if (existingIds.has(trackId) || existingUris.has(info.uri)) continue;
           const parsed = parseName(info.filename ?? "Inconnu");
-          const candidates = [info.uri];
-          try {
-            const full = await getAssetInfoAsync(info.id);
-            if (full.localUri && full.localUri !== info.uri) candidates.unshift(full.localUri);
-          } catch {
-            // info lookup failed
-          }
-          if (!info.uri.startsWith("content:")) {
-            candidates.push(`content://media/external/audio/media/${info.id}`);
-          }
+          const candidates = [info.uri, info.id];
           let tagData = await extractFromCandidates(trackId, candidates);
           if (!tagData.artwork) {
             const rescued = await extractViaRescueCopy(trackId, info.uri);

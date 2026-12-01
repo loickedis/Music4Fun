@@ -65,14 +65,19 @@ export async function extractTrackData(trackId: string, sourceUri: string): Prom
   }
 }
 
+function safeFileName(trackId: string): string {
+  return trackId.replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
 async function saveArtwork(trackId: string, art: EmbeddedArt): Promise<string | null> {
   try {
     if (!ART_DIR.exists) ART_DIR.create({ intermediates: true });
-    const dest = new File(ART_DIR, `${trackId}.${art.ext}`);
-    dest.create({ overwrite: true });
+    const dest = new File(ART_DIR, `${safeFileName(trackId)}.${art.ext}`);
+    dest.create({ overwrite: true, intermediates: true });
     await dest.write(art.bytes);
     return dest.uri;
-  } catch {
+  } catch (error) {
+    console.warn("saveArtwork failed for", trackId, error);
     return null;
   }
 }
