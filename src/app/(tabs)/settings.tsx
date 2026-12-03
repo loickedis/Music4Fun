@@ -2,9 +2,11 @@ import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
 import { File, Paths } from "expo-file-system";
-import React from "react";
+import Slider from "@react-native-community/slider";
+import React, { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { dominantColors } from "../../lib/artwork";
 import { SectionTitle } from "../../components/UI";
 import { useStats } from "../../store/StatsContext";
 import { useLibrary } from "../../store/LibraryContext";
@@ -49,13 +51,16 @@ export default function SettingsScreen() {
     try {
       const dest = new File(Paths.document, "background.jpg");
       await new File(result.assets[0].uri).copy(dest, { overwrite: true });
-      settings.setBackgroundImage(dest.uri);
+      const colors = await dominantColors(dest.uri);
+      settings.setBackgroundImage(dest.uri, colors ? colors[0] : null);
     } catch {
       Alert.alert("Oups", "Impossible d'utiliser cette image.");
     }
   };
 
   const removeBackground = () => settings.setBackgroundImage(null);
+
+  const [opacityDraft, setOpacityDraft] = useState<number | null>(null);
 
   const confirmLibrary = () => {
     Alert.alert(
@@ -182,6 +187,41 @@ export default function SettingsScreen() {
           )}
         </View>
 
+        {settings.backgroundImage ? (
+          <View
+            style={[
+              styles.opacityCard,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            <View style={styles.opacityHead}>
+              <Ionicons name="contrast-outline" size={15} color={accent} />
+              <Text style={[styles.opacityLabel, { color: palette.text }]}>Présence de l&apos;image</Text>
+              <Text style={[styles.opacityValue, { color: accent }]}>
+                {Math.round((opacityDraft ?? settings.backgroundOpacity) * 100)} %
+              </Text>
+            </View>
+            <Slider
+              style={styles.opacitySlider}
+              minimumValue={0.25}
+              maximumValue={0.95}
+              step={0.01}
+              value={opacityDraft ?? settings.backgroundOpacity}
+              onValueChange={setOpacityDraft}
+              onSlidingComplete={(value) => {
+                setOpacityDraft(null);
+                settings.setBackgroundOpacity(value);
+              }}
+              minimumTrackTintColor={accent}
+              maximumTrackTintColor={palette.border}
+              thumbTintColor={accent}
+            />
+            <Text style={[styles.opacityHint, { color: palette.textDim }]}>
+              À droite l&apos;image ressort davantage, à gauche l&apos;appli prend sa couleur.
+            </Text>
+          </View>
+        ) : null}
+
         <SectionTitle>Données</SectionTitle>
         <View style={[styles.inlineCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <View style={styles.inlineTextWrap}>
@@ -292,4 +332,16 @@ const styles = StyleSheet.create({
   inlineTitle: { fontSize: 14.5, fontWeight: "700" },
   inlineSubtitle: { fontSize: 12, lineHeight: 16 },
   footer: { textAlign: "center", fontSize: 12, marginTop: 16 },
+  opacityCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 10,
+    gap: 4,
+  },
+  opacityHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  opacityLabel: { fontSize: 14.5, fontWeight: "700", flex: 1 },
+  opacityValue: { fontSize: 13, fontWeight: "800" },
+  opacitySlider: { width: "100%", height: 34 },
+  opacityHint: { fontSize: 11.5, lineHeight: 15 },
 });

@@ -25,7 +25,13 @@ export function PlaylistsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     loadJson<Playlist[]>(PLAYLISTS_KEY, []).then((data) => {
-      if (Array.isArray(data)) setPlaylists(data.filter((p) => p && typeof p.id === "string"));
+      const stored = Array.isArray(data) ? data.filter((p) => p && typeof p.id === "string") : [];
+      setPlaylists((prev) => {
+        if (prev.length === 0) return stored;
+        // Une playlist créée avant la fin du chargement doit survivre au merge.
+        const storedIds = new Set(stored.map((p) => p.id));
+        return [...prev.filter((p) => !storedIds.has(p.id)), ...stored];
+      });
       setLoaded(true);
     });
   }, []);

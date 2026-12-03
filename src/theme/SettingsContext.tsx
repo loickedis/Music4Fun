@@ -12,6 +12,8 @@ type SettingsState = {
   playbackTheme: PlaybackThemeId;
   dynamicColor: boolean;
   backgroundImage: string | null;
+  backgroundTint: string | null;
+  backgroundOpacity: number;
 };
 
 const DEFAULTS: SettingsState = {
@@ -20,6 +22,8 @@ const DEFAULTS: SettingsState = {
   playbackTheme: "neon",
   dynamicColor: true,
   backgroundImage: null,
+  backgroundTint: null,
+  backgroundOpacity: 0.75,
 };
 
 type SettingsContextValue = SettingsState & {
@@ -31,8 +35,21 @@ type SettingsContextValue = SettingsState & {
   setAccentId: (id: AccentId) => void;
   setPlaybackTheme: (id: PlaybackThemeId) => void;
   setDynamicColor: (enabled: boolean) => void;
-  setBackgroundImage: (uri: string | null) => void;
+  setBackgroundImage: (uri: string | null, tint?: string | null) => void;
+  setBackgroundOpacity: (opacity: number) => void;
 };
+
+function hexToRgb(hex: string): [number, number, number] | null {
+  const clean = hex.replace("#", "").trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  const num = parseInt(clean, 16);
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+function rgba([r, g, b]: [number, number, number], alpha: number): string {
+  const a = Math.max(0, Math.min(1, alpha));
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${a.toFixed(3)})`;
+}
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
@@ -58,14 +75,31 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     const isDark = state.mode === "system" ? systemScheme !== "light" : state.mode === "dark";
     const accent = accentOf(state.accentId);
     const base = isDark ? DARK : LIGHT;
-    const palette: Palette = state.backgroundImage
-      ? {
-          ...base,
-          bg: isDark ? "rgba(11,9,16,0.74)" : "rgba(247,245,252,0.88)",
-          bgElevated: isDark ? "rgba(21,18,33,0.9)" : "rgba(255,255,255,0.92)",
-          surface: isDark ? "rgba(28,24,48,0.86)" : "rgba(255,255,255,0.9)",
-        }
-      : base;
+    const tintRgb = state.backgroundTint ? hexToRgb(state.backgroundTint) : null;
+    let palette: Palette = base;
+    if (state.backgroundImage) {
+      const opacity = Math.max(0.25, Math.min(0.95, state.backgroundOpacity));
+      let veil: [number, number, number];
+      if (tintRgb) {
+        // Sombre : teinte assombrie pour garder le texte lisible.
+        // Clair : teinte délavée vers le blanc.
+        veil = isDark
+          ? [tintRgb[0] * 0.42, tintRgb[1] * 0.42, tintRgb[2] * 0.42]
+          : [
+              tintRgb[0] + (255 - tintRgb[0]) * 0.82,
+              tintRgb[1] + (255 - tintRgb[1]) * 0.82,
+              tintRgb[2] + (255 - tintRgb[2]) * 0.82,
+            ];
+      } else {
+        veil = isDark ? [11, 9, 16] : [247, 245, 252];
+      }
+      palette = {
+        ...base,
+        bg: rgba(veil, opacity),
+        bgElevated: rgba(veil, Math.min(0.97, opacity + 0.16)),
+        surface: rgba(veil, Math.min(0.96, opacity + 0.1)),
+      };
+    }
     return {
       ...state,
       isDark,
@@ -76,7 +110,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setAccentId: (accentId) => update({ accentId }),
       setPlaybackTheme: (playbackTheme) => update({ playbackTheme }),
       setDynamicColor: (dynamicColor) => update({ dynamicColor }),
-      setBackgroundImage: (backgroundImage) => update({ backgroundImage }),
+      setBackgroundImage: (backgroundImage, tint) =>
+        update({ backgroundImage, backgroundTint: backgroundImage ? (tint ?? null) : null }),
+      setBackgroundOpacity: (backgroundOpacity) => update({ backgroundOpacity }),
     };
   }, [state, systemScheme, update]);
 

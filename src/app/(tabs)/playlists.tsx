@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { TrackInfoModal } from "../../components/TrackInfoModal";
 import { EmptyState } from "../../components/UI";
 import { TrackRow } from "../../components/TrackRow";
 import { formatTime } from "../../lib/format";
@@ -23,7 +24,7 @@ import { useSettings } from "../../theme/SettingsContext";
 
 export default function PlaylistsScreen() {
   const { palette, accent } = useSettings();
-  const { tracks } = useLibrary();
+  const { tracks, toggleLike } = useLibrary();
   const { playTrack, currentTrack, playing } = usePlayer();
   const { playlists, createPlaylist, deletePlaylist, removeTrackFrom } = usePlaylists();
   const router = useRouter();
@@ -31,6 +32,7 @@ export default function PlaylistsScreen() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [creatorVisible, setCreatorVisible] = useState(false);
   const [draftName, setDraftName] = useState("");
+  const [infoTrack, setInfoTrack] = useState<Track | null>(null);
 
   const open = useMemo(
     () => playlists.find((p) => p.id === openId) ?? null,
@@ -108,24 +110,26 @@ export default function PlaylistsScreen() {
             </View>
           }
           renderItem={({ item }) => (
-            <View>
-              <TrackRow
-                track={item}
-                active={currentTrack?.id === item.id}
-                playing={playing}
-                onPress={() => {
-                  playTrack(item, resolved);
-                  router.push("/player");
-                }}
-              />
-              <TouchableOpacity
-                style={styles.removeTrack}
-                onPress={() => removeTrackFrom(open.id, item.id)}
-                hitSlop={6}
-              >
-                <Ionicons name="close" size={16} color={palette.textFaint} />
-              </TouchableOpacity>
-            </View>
+            <TrackRow
+              track={item}
+              active={currentTrack?.id === item.id}
+              playing={playing}
+              onPress={() => {
+                playTrack(item, resolved);
+                router.push("/player");
+              }}
+              onInfo={() => setInfoTrack(item)}
+              onLike={() => toggleLike(item.id)}
+              trailing={
+                <TouchableOpacity
+                  style={styles.removeTrack}
+                  onPress={() => removeTrackFrom(open.id, item.id)}
+                  hitSlop={6}
+                >
+                  <Ionicons name="close" size={16} color={palette.textFaint} />
+                </TouchableOpacity>
+              }
+            />
           )}
           ListEmptyComponent={
             <EmptyState
@@ -187,6 +191,17 @@ export default function PlaylistsScreen() {
           ListFooterComponent={<View style={{ height: 180 }} />}
         />
       )}
+
+      <TrackInfoModal
+        track={infoTrack}
+        onClose={() => setInfoTrack(null)}
+        onPlay={(track) => {
+          setInfoTrack(null);
+          playTrack(track, resolved);
+          router.push("/player");
+        }}
+        onToggleLike={(track) => toggleLike(track.id)}
+      />
 
       <Modal visible={creatorVisible} transparent animationType="fade" onRequestClose={() => setCreatorVisible(false)}>
         <View style={styles.creatorBackdrop}>
@@ -290,10 +305,6 @@ const styles = StyleSheet.create({
   cardName: { fontSize: 15, fontWeight: "800" },
   cardMeta: { fontSize: 12.5 },
   removeTrack: {
-    position: "absolute",
-    right: 14,
-    top: "50%",
-    marginTop: -8,
     width: 26,
     height: 26,
     borderRadius: 13,

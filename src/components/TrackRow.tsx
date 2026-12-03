@@ -13,9 +13,10 @@ type Props = {
   onPress: () => void;
   onInfo?: () => void;
   onLike?: () => void;
+  trailing?: React.ReactNode;
 };
 
-export function TrackRow({ track, active, playing, onPress, onInfo, onLike }: Props) {
+export function TrackRow({ track, active, playing, onPress, onInfo, onLike, trailing }: Props) {
   const { palette, accent } = useSettings();
   return (
     <TouchableOpacity
@@ -55,6 +56,7 @@ export function TrackRow({ track, active, playing, onPress, onInfo, onLike }: Pr
           <Ionicons name="information-circle-outline" size={20} color={palette.textFaint} />
         </TouchableOpacity>
       )}
+      {trailing}
     </TouchableOpacity>
   );
 }
