@@ -14,6 +14,7 @@ type SettingsState = {
   backgroundImage: string | null;
   backgroundTint: string | null;
   backgroundOpacity: number;
+  autoColor: boolean;
 };
 
 const DEFAULTS: SettingsState = {
@@ -24,6 +25,7 @@ const DEFAULTS: SettingsState = {
   backgroundImage: null,
   backgroundTint: null,
   backgroundOpacity: 0.75,
+  autoColor: true,
 };
 
 type SettingsContextValue = SettingsState & {
@@ -37,6 +39,7 @@ type SettingsContextValue = SettingsState & {
   setDynamicColor: (enabled: boolean) => void;
   setBackgroundImage: (uri: string | null, tint?: string | null) => void;
   setBackgroundOpacity: (opacity: number) => void;
+  setAutoColor: (enabled: boolean) => void;
 };
 
 function hexToRgb(hex: string): [number, number, number] | null {
@@ -49,6 +52,43 @@ function hexToRgb(hex: string): [number, number, number] | null {
 function rgba([r, g, b]: [number, number, number], alpha: number): string {
   const a = Math.max(0, Math.min(1, alpha));
   return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${a.toFixed(3)})`;
+}
+
+// Couleur vive et lisible dérivée de la teinte de l'image (pour l'accent de l'app).
+function vibrantFromRgb([r, g, b]: [number, number, number]): string {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+    else if (max === gn) h = (bn - rn) / d + 2;
+    else h = (rn - gn) / d + 4;
+    h /= 6;
+  }
+  const vs = Math.max(s, 0.62);
+  const vl = Math.min(0.6, Math.max(0.45, l));
+  const f = (n: number) => {
+    const k = (n + h * 12) % 12;
+    const a = vs * Math.min(vl, 1 - vl);
+    const v = vl - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(255 * v)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+function darkenHex(hex: string, factor: number): string {
+  const num = parseInt(hex.replace("#", ""), 16);
+  const part = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  return `#${part(((num >> 16) & 255) * factor)}${part(((num >> 8) & 255) * factor)}${part((num & 255) * factor)}`;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -73,9 +113,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<SettingsContextValue>(() => {
     const isDark = state.mode === "system" ? systemScheme !== "light" : state.mode === "dark";
-    const accent = accentOf(state.accentId);
+    const accentObj = accentOf(state.accentId);
+    let accent = accentObj.hex;
+    let accentDim = accentObj.dim;
     const base = isDark ? DARK : LIGHT;
     const tintRgb = state.backgroundTint ? hexToRgb(state.backgroundTint) : null;
+    if (state.backgroundImage && state.autoColor && tintRgb) {
+      // L'image définit la couleur de l'app : accent vivant dérivé de la teinte dominante.
+      accent = vibrantFromRgb(tintRgb);
+      accentDim = darkenHex(accent, 0.55);
+    }
     let palette: Palette = base;
     if (state.backgroundImage) {
       const opacity = Math.max(0.25, Math.min(0.95, state.backgroundOpacity));
@@ -104,8 +151,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       ...state,
       isDark,
       palette,
-      accent: accent.hex,
-      accentDim: accent.dim,
+      accent,
+      accentDim,
       setMode: (mode) => update({ mode }),
       setAccentId: (accentId) => update({ accentId }),
       setPlaybackTheme: (playbackTheme) => update({ playbackTheme }),
@@ -113,6 +160,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setBackgroundImage: (backgroundImage, tint) =>
         update({ backgroundImage, backgroundTint: backgroundImage ? (tint ?? null) : null }),
       setBackgroundOpacity: (backgroundOpacity) => update({ backgroundOpacity }),
+      setAutoColor: (autoColor) => update({ autoColor }),
     };
   }, [state, systemScheme, update]);
 

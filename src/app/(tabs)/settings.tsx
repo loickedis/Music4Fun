@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import * as ImagePicker from "expo-image-picker";
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import Slider from "@react-native-community/slider";
 import React, { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
@@ -33,6 +33,19 @@ export default function SettingsScreen() {
     ]);
   };
 
+  const cleanupOldBackgrounds = (keepName: string) => {
+    try {
+      const dir = new Directory(Paths.document);
+      for (const item of dir.list()) {
+        if (item instanceof File && /^background.*\.jpg$/.test(item.name) && item.name !== keepName) {
+          item.delete();
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const pickBackground = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
@@ -49,10 +62,13 @@ export default function SettingsScreen() {
     });
     if (result.canceled || result.assets.length === 0) return;
     try {
-      const dest = new File(Paths.document, "background.jpg");
+      // Nom unique à chaque choix : évite les caches (expo-image + couleurs dominantes)
+      // qui gardaient l'ancienne photo et son ancienne couleur.
+      const dest = new File(Paths.document, `background-${Date.now()}.jpg`);
       await new File(result.assets[0].uri).copy(dest, { overwrite: true });
       const colors = await dominantColors(dest.uri);
       settings.setBackgroundImage(dest.uri, colors ? colors[0] : null);
+      cleanupOldBackgrounds(dest.name);
     } catch {
       Alert.alert("Oups", "Impossible d'utiliser cette image.");
     }
@@ -186,6 +202,23 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           )}
         </View>
+
+        {settings.backgroundImage ? (
+          <View style={[styles.inlineCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <View style={styles.inlineTextWrap}>
+              <Text style={[styles.inlineTitle, { color: palette.text }]}>Couleur de l&apos;app</Text>
+              <Text style={[styles.inlineSubtitle, { color: palette.textDim }]}>
+                L&apos;appli prend la couleur dominante de l&apos;image (boutons, onglets, lecteur).
+              </Text>
+            </View>
+            <Switch
+              value={settings.autoColor}
+              onValueChange={settings.setAutoColor}
+              trackColor={{ false: palette.surfaceAlt, true: accent }}
+              thumbColor="#fff"
+            />
+          </View>
+        ) : null}
 
         {settings.backgroundImage ? (
           <View
