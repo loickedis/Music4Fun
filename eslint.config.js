@@ -6,5 +6,9 @@ module.exports = defineConfig([
   expoConfig,
   {
     ignores: ['dist/*'],
+    rules: {
+      // tsc résout ce module correctement ; le résolveur import le manque par faux positif.
+      'import/no-unresolved': ['error', { ignore: ['^@react-native-community/slider$'] }],
+    },
   },
 ]);
