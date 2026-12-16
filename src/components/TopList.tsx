@@ -2,11 +2,21 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { hashString, initialOf } from "../lib/format";
 import type { TopEntry } from "../lib/stats";
+import type { Track } from "../lib/types";
 import { useSettings } from "../theme/SettingsContext";
+import { Cover } from "./Cover";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-export function TopList({ entries, emptyLabel }: { entries: TopEntry[]; emptyLabel: string }) {
+export function TopList({
+  entries,
+  emptyLabel,
+  covers,
+}: {
+  entries: TopEntry[];
+  emptyLabel: string;
+  covers?: (entry: TopEntry) => Track | undefined;
+}) {
   const { palette, accent } = useSettings();
 
   if (entries.length === 0) {
@@ -19,7 +29,11 @@ export function TopList({ entries, emptyLabel }: { entries: TopEntry[]; emptyLab
     <View style={styles.container}>
       {entries.map((entry, i) => (
         <View key={entry.key} style={[styles.row, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          <Text style={styles.medal}>{MEDALS[i] ?? `${i + 1}.`}</Text>
+          {covers?.(entry) ? (
+            <Cover track={covers(entry)!} size={40} radius={12} />
+          ) : (
+            <Text style={styles.medal}>{MEDALS[i] ?? `${i + 1}.`}</Text>
+          )}
           <View style={styles.info}>
             <Text numberOfLines={1} style={[styles.label, { color: palette.text }]}>
               {entry.label}

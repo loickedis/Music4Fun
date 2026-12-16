@@ -3,10 +3,13 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArtistBubble, TopList } from "../../components/TopList";
+import { Cover } from "../../components/Cover";
 import { EmptyState } from "../../components/UI";
 import { hexToRgba } from "../../lib/covers";
 import { formatMinutes } from "../../lib/format";
 import { yearlyStats, yearsWithData } from "../../lib/stats";
+import type { Track } from "../../lib/types";
+import { useLibrary } from "../../store/LibraryContext";
 import { useStats } from "../../store/StatsContext";
 import { useSettings } from "../../theme/SettingsContext";
 
@@ -14,6 +17,7 @@ const SLIDE_DURATION = 5000;
 
 export default function WrappedScreen() {
   const { events } = useStats();
+  const { tracks } = useLibrary();
   const { palette, accent } = useSettings();
   const years = useMemo(() => yearsWithData(events), [events]);
   const [year, setYear] = useState<number | null>(null);
@@ -27,6 +31,24 @@ export default function WrappedScreen() {
     () => (selectedYear == null ? null : yearlyStats(events, selectedYear)),
     [events, selectedYear],
   );
+
+  // Pochoires représentatives pour illustrer le Wrapped.
+  const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
+  const albumSample = useMemo(() => {
+    const m = new Map<string, Track>();
+    for (const t of tracks) {
+      const key = `${t.artist}::${t.album}`;
+      if (!m.has(key)) m.set(key, t);
+    }
+    return m;
+  }, [tracks]);
+  const artistSample = useMemo(() => {
+    const m = new Map<string, Track>();
+    for (const t of tracks) {
+      if (!m.has(t.artist)) m.set(t.artist, t);
+    }
+    return m;
+  }, [tracks]);
 
   const slides = useMemo(() => {
     if (!data || !selectedYear) return [] as { key: string; content: React.ReactNode }[];
@@ -50,7 +72,11 @@ export default function WrappedScreen() {
         content: (
           <View style={styles.slideInner}>
             <Text style={[styles.kicker, { color: palette.textFaint }]}>Ton artiste n°1 {data.rangeLabel}</Text>
-            <ArtistBubble name={top.label} size={110} />
+            {artistSample.get(top.label) ? (
+              <Cover track={artistSample.get(top.label)!} size={110} radius={55} initialSize={40} />
+            ) : (
+              <ArtistBubble name={top.label} size={110} />
+            )}
             <Text style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{top.label}</Text>
             <Text style={[styles.phrase, { color: palette.textDim }]}>
               {top.count} {top.count > 1 ? "écoutes" : "écoute"} · tu as clairement un préféré 😍
@@ -64,7 +90,7 @@ export default function WrappedScreen() {
           <View style={styles.slideInner}>
             <Text style={[styles.kicker, { color: palette.textFaint }]}>Ton top 5 artistes</Text>
             <View style={[styles.listCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-              <TopList entries={data.topArtists} emptyLabel="" />
+              <TopList entries={data.topArtists} emptyLabel="" covers={(e) => artistSample.get(e.key)} />
             </View>
           </View>
         ),
@@ -77,7 +103,11 @@ export default function WrappedScreen() {
         content: (
           <View style={styles.slideInner}>
             <Text style={[styles.kicker, { color: palette.textFaint }]}>Ta chanson de l&apos;année</Text>
-            <Text style={styles.bigEmoji}>🏆</Text>
+            {trackById.get(top.key) ? (
+              <Cover track={trackById.get(top.key)!} size={120} radius={24} initialSize={44} />
+            ) : (
+              <Text style={styles.bigEmoji}>🏆</Text>
+            )}
             <Text style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{top.label}</Text>
             <Text style={[styles.phrase, { color: palette.textDim }]}>{top.sub}</Text>
           </View>
@@ -90,7 +120,11 @@ export default function WrappedScreen() {
         content: (
           <View style={styles.slideInner}>
             <Text style={[styles.kicker, { color: palette.textFaint }]}>Ton album le plus écouté</Text>
-            <Text style={styles.bigEmoji}>💿</Text>
+            {albumSample.get(data.topAlbums[0].key) ? (
+              <Cover track={albumSample.get(data.topAlbums[0].key)!} size={120} radius={24} initialSize={44} />
+            ) : (
+              <Text style={styles.bigEmoji}>💿</Text>
+            )}
             <Text style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{data.topAlbums[0].label}</Text>
             <Text style={[styles.phrase, { color: palette.textDim }]}>{data.topAlbums[0].sub}</Text>
           </View>
@@ -130,7 +164,7 @@ export default function WrappedScreen() {
       ),
     });
     return list;
-  }, [data, selectedYear, palette, accent]);
+  }, [data, selectedYear, palette, accent, trackById, albumSample, artistSample]);
 
   useEffect(() => {
     fade.setValue(0);
