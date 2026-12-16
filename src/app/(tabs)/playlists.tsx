@@ -26,13 +26,16 @@ export default function PlaylistsScreen() {
   const { palette, accent } = useSettings();
   const { tracks, toggleLike } = useLibrary();
   const { playTrack, currentTrack, playing } = usePlayer();
-  const { playlists, createPlaylist, deletePlaylist, removeTrackFrom } = usePlaylists();
+  const { playlists, createPlaylist, deletePlaylist, addTrackTo, removeTrackFrom } = usePlaylists();
   const router = useRouter();
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [creatorVisible, setCreatorVisible] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [infoTrack, setInfoTrack] = useState<Track | null>(null);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
 
   const open = useMemo(
     () => playlists.find((p) => p.id === openId) ?? null,
@@ -45,6 +48,32 @@ export default function PlaylistsScreen() {
     return open.trackIds.map((id) => map.get(id)).filter((t): t is Track => Boolean(t));
   }, [open, tracks]);
 
+  const openPicker = () => {
+    setPicked([]);
+    setPickerQuery("");
+    setPickerVisible(true);
+  };
+
+  const available = useMemo((): Track[] => {
+    if (!open) return [];
+    const inList = new Set(open.trackIds);
+    const q = pickerQuery.trim().toLowerCase();
+    return tracks
+      .filter((t) => !inList.has(t.id))
+      .filter((t) => !q || t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q));
+  }, [open, tracks, pickerQuery]);
+
+  const togglePick = (id: string) =>
+    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const confirmAdd = () => {
+    if (!open || picked.length === 0) return;
+    picked.forEach((id) => addTrackTo(open.id, id));
+    setPicked([]);
+    setPickerQuery("");
+    setPickerVisible(false);
+  };
+
   const submitCreate = () => {
     const name = draftName.trim();
     if (!name) return;
@@ -52,6 +81,10 @@ export default function PlaylistsScreen() {
     setDraftName("");
     setCreatorVisible(false);
     setOpenId(id);
+    // Ajouter directement les titres à la playlist créée.
+    setPicked([]);
+    setPickerQuery("");
+    setPickerVisible(true);
   };
 
   const confirmDelete = (playlist: Playlist) => {
@@ -97,14 +130,25 @@ export default function PlaylistsScreen() {
                     {resolved.length} titre{resolved.length > 1 ? "s" : ""} ·{" "}
                     {formatTime(resolved.reduce((sum, t) => sum + (t.duration ?? 0), 0))}
                   </Text>
-                  <TouchableOpacity
-                    style={[styles.playAll, { backgroundColor: accent }]}
-                    activeOpacity={0.85}
-                    onPress={() => playAll(resolved)}
-                  >
-                    <Ionicons name="play" size={15} color="#fff" />
-                    <Text style={styles.playAllText}>Tout lire</Text>
-                  </TouchableOpacity>
+                  <View style={styles.headActions}>
+                    <TouchableOpacity
+                      style={[styles.pickAdd, { borderColor: accent }]}
+                      activeOpacity={0.85}
+                      onPress={openPicker}
+                      hitSlop={6}
+                    >
+                      <Ionicons name="add" size={15} color={accent} />
+                      <Text style={[styles.pickAddText, { color: accent }]}>Ajouter</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.playAll, { backgroundColor: accent }]}
+                      activeOpacity={0.85}
+                      onPress={() => playAll(resolved)}
+                    >
+                      <Ionicons name="play" size={15} color="#fff" />
+                      <Text style={styles.playAllText}>Tout lire</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ) : null}
             </View>
@@ -132,11 +176,21 @@ export default function PlaylistsScreen() {
             />
           )}
           ListEmptyComponent={
-            <EmptyState
-              icon="add-circle-outline"
-              title="Playlist vide"
-              subtitle="Ajoute des titres via le bouton i d'un morceau de ta bibliothèque."
-            />
+            <View style={styles.emptyWrap}>
+              <EmptyState
+                icon="add-circle-outline"
+                title="Playlist vide"
+                subtitle="Ajoute directement les titres que tu veux ici."
+              />
+              <TouchableOpacity
+                style={[styles.emptyAdd, { backgroundColor: accent }]}
+                activeOpacity={0.85}
+                onPress={openPicker}
+              >
+                <Ionicons name="add" size={17} color="#fff" />
+                <Text style={styles.emptyAddText}>Ajouter des titres</Text>
+              </TouchableOpacity>
+            </View>
           }
           ListFooterComponent={<View style={{ height: 180 }} />}
         />
@@ -202,6 +256,80 @@ export default function PlaylistsScreen() {
         }}
         onToggleLike={(track) => toggleLike(track.id)}
       />
+
+      <Modal visible={pickerVisible} transparent animationType="slide" onRequestClose={() => setPickerVisible(false)}>
+        <View style={styles.creatorBackdrop}>
+          <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={() => setPickerVisible(false)} />
+          <View style={[styles.pickerSheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
+            <Text style={[styles.pickerTitle, { color: palette.text }]}>Ajouter des titres</Text>
+            <TextInput
+              value={pickerQuery}
+              onChangeText={setPickerQuery}
+              placeholder="Rechercher un titre ou un artiste…"
+              placeholderTextColor={palette.textFaint}
+              style={[styles.input, { backgroundColor: palette.surface, borderColor: palette.border, color: palette.text }]}
+              maxLength={60}
+            />
+            <FlatList
+              data={available}
+              keyExtractor={(t) => t.id}
+              style={styles.pickerList}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => {
+                const isPicked = picked.includes(item.id);
+                return (
+                  <TouchableOpacity
+                    style={[styles.pickerRow, { borderColor: isPicked ? accent : palette.border }]}
+                    activeOpacity={0.7}
+                    onPress={() => togglePick(item.id)}
+                  >
+                    <View style={[styles.pickerIcon, { backgroundColor: `${accent}1A` }]}>
+                      <Ionicons name="musical-note" size={16} color={accent} />
+                    </View>
+                    <View style={styles.pickerInfo}>
+                      <Text numberOfLines={1} style={[styles.pickerName, { color: palette.text }]}>
+                        {item.title}
+                      </Text>
+                      <Text numberOfLines={1} style={[styles.pickerArtist, { color: palette.textDim }]}>
+                        {item.artist}
+                      </Text>
+                    </View>
+                    {isPicked ? (
+                      <View style={[styles.pickCheck, { backgroundColor: accent }]}>
+                        <Ionicons name="checkmark" size={15} color="#fff" />
+                      </View>
+                    ) : (
+                      <Ionicons name="add" size={18} color={palette.textFaint} />
+                    )}
+                  </TouchableOpacity>
+                );
+              }}
+              ListEmptyComponent={
+                <Text style={[styles.pickerEmpty, { color: palette.textDim }]}>
+                  {pickerQuery ? "Aucun titre trouvé." : "Tous les titres de ta bibliothèque sont déjà dans cette playlist."}
+                </Text>
+              }
+            />
+            <View style={styles.pickerActions}>
+              <TouchableOpacity
+                style={[styles.creatorCancel, { borderColor: palette.border }]}
+                onPress={() => setPickerVisible(false)}
+              >
+                <Text style={[styles.creatorCancelText, { color: palette.textDim }]}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.creatorOk, { backgroundColor: picked.length > 0 ? accent : palette.surfaceAlt }]}
+                disabled={picked.length === 0}
+                onPress={confirmAdd}
+              >
+                <Text style={[styles.creatorOkText, { color: picked.length > 0 ? "#fff" : palette.textFaint }]}>
+                  {picked.length > 0 ? `Ajouter ${picked.length} titre${picked.length > 1 ? "s" : ""}` : "Ajouter"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={creatorVisible} transparent animationType="fade" onRequestClose={() => setCreatorVisible(false)}>
         <View style={styles.creatorBackdrop}>
@@ -274,7 +402,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 12,
+    gap: 8,
   },
+  headActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  pickAdd: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 13,
+    borderWidth: 1.5,
+  },
+  pickAddText: { fontWeight: "800", fontSize: 13.5 },
   meta: { fontSize: 13 },
   playAll: {
     flexDirection: "row",
@@ -329,6 +469,58 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
   },
   creatorActions: { flexDirection: "row", gap: 10 },
+  emptyWrap: { alignItems: "center", marginTop: 8 },
+  emptyAdd: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 14,
+    marginTop: 4,
+  },
+  emptyAddText: { color: "#fff", fontWeight: "800", fontSize: 14 },
+  pickerSheet: {
+    flex: 1,
+    marginTop: 56,
+    marginBottom: 28,
+    marginHorizontal: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 16,
+    gap: 12,
+  },
+  pickerTitle: { fontSize: 17, fontWeight: "900" },
+  pickerList: { flex: 1 },
+  pickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 7,
+  },
+  pickerIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pickerInfo: { flex: 1, gap: 1 },
+  pickerName: { fontSize: 14, fontWeight: "700" },
+  pickerArtist: { fontSize: 12 },
+  pickCheck: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pickerEmpty: { fontSize: 13.5, textAlign: "center", paddingVertical: 20 },
+  pickerActions: { flexDirection: "row", gap: 10 },
   creatorCancel: {
     flex: 1,
     paddingVertical: 11,
