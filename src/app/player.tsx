@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Dimensions, Easing, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Cover } from "../components/Cover";
@@ -15,7 +15,8 @@ import { useSettings } from "../theme/SettingsContext";
 import { useTrackColors } from "../theme/useTrackColors";
 import type { Palette } from "../theme/palettes";
 
-const ART = 280;
+// Pochette adaptative : 280 px max, rétrécit sur les petits écrans (orientation verrouillée portrait).
+const ART = Math.max(180, Math.min(280, Dimensions.get("window").width - 72));
 const SLEEP_OPTIONS = [5, 15, 30, 60];
 
 export default function PlayerScreen() {

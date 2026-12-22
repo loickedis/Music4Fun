@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useMemo, useState } from "react";
-import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArtistBubble, TopList } from "../../components/TopList";
 import { Cover } from "../../components/Cover";
@@ -23,6 +23,7 @@ export default function WrappedScreen() {
   const [year, setYear] = useState<number | null>(null);
   const [slide, setSlide] = useState(0);
   const [replayKey, setReplayKey] = useState(0);
+  const screen = useWindowDimensions();
   const fade = useMemo(() => new Animated.Value(0), []);
   const scale = useMemo(() => new Animated.Value(0.94), []);
 
@@ -77,7 +78,7 @@ export default function WrappedScreen() {
             ) : (
               <ArtistBubble name={top.label} size={110} />
             )}
-            <Text style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{top.label}</Text>
+            <Text numberOfLines={2} adjustsFontSizeToFit style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{top.label}</Text>
             <Text style={[styles.phrase, { color: palette.textDim }]}>
               {top.count} {top.count > 1 ? "écoutes" : "écoute"} · tu as clairement un préféré 😍
             </Text>
@@ -108,7 +109,7 @@ export default function WrappedScreen() {
             ) : (
               <Text style={styles.bigEmoji}>🏆</Text>
             )}
-            <Text style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{top.label}</Text>
+            <Text numberOfLines={2} adjustsFontSizeToFit style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{top.label}</Text>
             <Text style={[styles.phrase, { color: palette.textDim }]}>{top.sub}</Text>
           </View>
         ),
@@ -125,7 +126,7 @@ export default function WrappedScreen() {
             ) : (
               <Text style={styles.bigEmoji}>💿</Text>
             )}
-            <Text style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{data.topAlbums[0].label}</Text>
+            <Text numberOfLines={2} adjustsFontSizeToFit style={[styles.headline, { color: palette.text, textAlign: "center" }]}>{data.topAlbums[0].label}</Text>
             <Text style={[styles.phrase, { color: palette.textDim }]}>{data.topAlbums[0].sub}</Text>
           </View>
         ),
@@ -250,7 +251,7 @@ export default function WrappedScreen() {
           activeOpacity={1}
           style={styles.storyZone}
           onPress={(e) => {
-            if (e.nativeEvent.locationX > 160) goTo(slide + 1);
+            if (e.nativeEvent.locationX > screen.width / 2) goTo(slide + 1);
             else if (slide > 0) setSlide(slide - 1);
           }}
         >
