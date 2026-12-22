@@ -15,8 +15,8 @@ import { useSettings } from "../theme/SettingsContext";
 import { useTrackColors } from "../theme/useTrackColors";
 import type { Palette } from "../theme/palettes";
 
-// Pochette adaptative : 280 px max, rétrécit sur les petits écrans (orientation verrouillée portrait).
-const ART = Math.max(180, Math.min(280, Dimensions.get("window").width - 72));
+// Pochette adaptative façon référence : ~2/3 de la largeur d'écran, jamais > 300 ni < 150 (portrait verrouillé).
+const ART = Math.max(150, Math.min(300, Math.round(Dimensions.get("window").width * 0.68)));
 // Mode compact : les chips et boutons du lecteur réduisent leurs marges sur les petits écrans.
 const COMPACT = Dimensions.get("window").width < 380;
 const SLEEP_OPTIONS = [5, 15, 30, 60];
