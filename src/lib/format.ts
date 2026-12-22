@@ -30,3 +30,8 @@ export function initialOf(name: string): string {
   const trimmed = name.trim();
   return trimmed.length > 0 ? trimmed[0].toUpperCase() : "?";
 }
+
+// Retire les préfixes de sites de téléchargement : "[MP3DOWNLOAD.TO] Titre" -> "Titre"
+export function stripSiteTag(title: string): string {
+  return title.replace(/^\s*\[[^\]]*\.[a-z]{2,}[^\]]*\]\s*/i, "").trim() || title.trim();
+}

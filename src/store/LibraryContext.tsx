@@ -5,6 +5,7 @@ import { AssetField, MediaType, Query, requestPermissionsAsync } from "expo-medi
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { loadJson, saveJson } from "../lib/storage";
+import { stripSiteTag } from "../lib/format";
 import * as LegacyFileSystem from "expo-file-system/legacy";
 import { extractTrackData, clearArtworkFiles, type TrackTagData } from "../lib/artwork";
 import type { Track } from "../lib/types";
@@ -147,11 +148,13 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     loadJson<Track[]>(LIBRARY_KEY, []).then(async (saved) => {
+      // Nettoie les titres pollués stockés avant le fix (ex. "[MP3DOWNLOAD.TO] Titre")
+      const stored = saved.map((t) => (t.title.includes("]") ? { ...t, title: stripSiteTag(t.title) } : t));
       if (!cancelled) {
-        setTracks(saved);
+        setTracks(stored);
         setLoading(false);
       }
-      const pending = saved.filter((t) => {
+      const pending = stored.filter((t) => {
         if (t.uri.startsWith("file:") && !new File(t.uri).exists) return false;
         if (t.artwork) return false;
         if (!t.tagChecked) return true;
@@ -160,8 +163,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       });
       if (pending.length === 0 || cancelled) return;
       if (!cancelled) setTagging({ done: 0, total: pending.length });
-      const index = new Map(saved.map((t, i) => [t.id, i] as const));
-      const next = saved.slice();
+      const index = new Map(stored.map((t, i) => [t.id, i] as const));
+      const next = stored.slice();
       let done = 0;
       for (const t of pending) {
         if (cancelled) return;
@@ -184,7 +187,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           tagDetail: data.detail,
           artTried: true,
           artwork: data.artwork ?? (t.artwork ?? null),
-          title: data.title ?? t.title,
+          title: stripSiteTag(data.title ?? t.title),
           artist: data.artist ?? t.artist,
           album: data.album ?? t.album,
         };
@@ -249,7 +252,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         MUSIC_DIR.create({ intermediates: true });
       }
       const previous = await loadJson<Track[]>(LIBRARY_KEY, []);
-      const existing = new Set(previous.map((t) => `${t.title}::${t.artist}::${t.album}`));
+      const existing = new Set(previous.map((t) => `${stripSiteTag(t.title)}::${t.artist}::${t.album}`));
       const added: Track[] = [];
 
       for (const file of result.assets) {
@@ -266,7 +269,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         const tagData = await extractTrackData(trackId, dest.uri);
         const track: Track = {
           id: trackId,
-          title: tagData.title ?? title,
+          title: stripSiteTag(tagData.title ?? title),
           artist: tagData.artist ?? artist,
           album: tagData.album ?? "Mes imports",
           uri: dest.uri,
@@ -318,7 +321,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
       const previous = await loadJson<Track[]>(LIBRARY_KEY, []);
       const existingIds = new Set(previous.map((t) => t.id));
       const existingUris = new Set(previous.map((t) => t.uri));
-      const existing = new Set(previous.map((t) => `${t.title}::${t.artist}::${t.album}`));
+      const existing = new Set(previous.map((t) => `${stripSiteTag(t.title)}::${t.artist}::${t.album}`));
       const added: Track[] = [];
       let unreadable = 0;
       let scanned = 0;
@@ -339,7 +342,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
           if (!tagData.read) unreadable++;
           const track: Track = {
             id: trackId,
-            title: tagData.title ?? parsed.title,
+            title: stripSiteTag(tagData.title ?? parsed.title),
             artist: tagData.artist ?? parsed.artist,
             album: tagData.album ?? "Téléphone",
             uri: info.uri,
