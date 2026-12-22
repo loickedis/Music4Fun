@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { useSettings } from "../theme/SettingsContext";
@@ -18,18 +18,31 @@ type Props = {
 
 export function TrackRow({ track, active, playing, onPress, onInfo, onLike, trailing }: Props) {
   const { palette, accent } = useSettings();
+  // Tout s'adapte à la largeur d'écran : petit téléphone => pochette, écarts et boutons réduits.
+  const { width } = useWindowDimensions();
+  const compact = width < 380;
+  const veryCompact = width < 340;
+  const art = veryCompact ? 38 : compact ? 44 : 48;
+  const gap = veryCompact ? 7 : compact ? 9 : 12;
   return (
     <TouchableOpacity
-      style={[styles.row, active && { backgroundColor: palette.surfaceAlt }]}
+      style={[styles.row, { gap }, active && { backgroundColor: palette.surfaceAlt }]}
       onPress={onPress}
       activeOpacity={0.7}
     >
-      <Cover track={track} size={48} radius={12} />
+      <Cover track={track} size={art} radius={Math.round(art * 0.25)} />
       <View style={styles.info}>
-        <Text numberOfLines={1} style={[styles.title, { color: active ? accent : palette.text }]}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[styles.title, compact && styles.titleCompact, { color: active ? accent : palette.text }]}
+        >
           {track.title}
         </Text>
-        <Text numberOfLines={1} style={[styles.artist, { color: palette.textDim }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.artist, compact && styles.artistCompact, { color: palette.textDim }]}
+        >
           {track.artist} · {track.album}
         </Text>
       </View>
@@ -43,17 +56,17 @@ export function TrackRow({ track, active, playing, onPress, onInfo, onLike, trai
         <Text style={[styles.duration, { color: palette.textFaint }]}>{formatTime(track.duration)}</Text>
       )}
       {onLike && (
-        <TouchableOpacity onPress={onLike} hitSlop={8} style={styles.infoButton}>
+        <TouchableOpacity onPress={onLike} hitSlop={8} style={[styles.infoButton, compact && styles.infoButtonCompact]}>
           <Ionicons
             name={track.liked ? "heart" : "heart-outline"}
-            size={19}
+            size={compact ? 17 : 19}
             color={track.liked ? "#FB7185" : palette.textFaint}
           />
         </TouchableOpacity>
       )}
       {onInfo && (
-        <TouchableOpacity onPress={onInfo} hitSlop={8} style={styles.infoButton}>
-          <Ionicons name="information-circle-outline" size={20} color={palette.textFaint} />
+        <TouchableOpacity onPress={onInfo} hitSlop={8} style={[styles.infoButton, compact && styles.infoButtonCompact]}>
+          <Ionicons name="information-circle-outline" size={compact ? 18 : 20} color={palette.textFaint} />
         </TouchableOpacity>
       )}
       {trailing}
@@ -87,8 +100,11 @@ const styles = StyleSheet.create({
   },
   info: { flex: 1, gap: 2 },
   title: { fontSize: 15, fontWeight: "700" },
+  titleCompact: { fontSize: 13.5 },
   artist: { fontSize: 12.5 },
+  artistCompact: { fontSize: 11 },
   duration: { fontSize: 12, fontVariant: ["tabular-nums"] },
   eq: { flexDirection: "row", alignItems: "flex-end", gap: 2, height: 18 },
   infoButton: { padding: 4, marginLeft: 2 },
+  infoButtonCompact: { padding: 3, marginLeft: 1 },
 });

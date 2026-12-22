@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { EmptyState } from "../../components/UI";
@@ -48,6 +49,8 @@ export default function LibraryScreen() {
   const { tracks, loading, importing, scanning, tagging, scanProgress, toggleLike, importFiles, scanDevice } = useLibrary();
   const { currentTrack, playing, playTrack } = usePlayer();
   const { palette, accent } = useSettings();
+  const { width } = useWindowDimensions();
+  const groupArt = Math.round(Math.min(54, Math.max(38, width * 0.15)));
   const [query, setQuery] = useState("");
   const [view, setView] = useState<LibraryView>("titles");
   const [openGroup, setOpenGroup] = useState<Group | null>(null);
@@ -234,7 +237,7 @@ export default function LibraryScreen() {
               activeOpacity={0.8}
               onPress={() => setOpenGroup(item)}
             >
-              <Cover track={item.tracks[0]} size={54} radius={14} />
+              <Cover track={item.tracks[0]} size={groupArt} radius={Math.round(groupArt * 0.26)} />
               <View style={styles.groupInfo}>
                 <Text numberOfLines={1} style={[styles.groupName, { color: palette.text }]}>
                   {item.name}

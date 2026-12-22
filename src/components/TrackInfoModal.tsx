@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlaylists } from "../store/PlaylistsContext";
@@ -30,6 +30,8 @@ function sourceLabel(track: Track): string {
 
 export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) {
   const { palette, accent } = useSettings();
+  const { width } = useWindowDimensions();
+  const artSize = Math.round(Math.min(92, Math.max(64, width * 0.26)));
   const { playlists, addTrackTo, createPlaylist } = usePlaylists();
   const [chooserVisible, setChooserVisible] = useState(false);
   const [quickName, setQuickName] = useState("");
@@ -74,7 +76,7 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
             <View style={[styles.grabberBar, { backgroundColor: palette.border }]} />
           </View>
           <View style={styles.head}>
-            <Cover track={track} size={92} radius={20} />
+            <Cover track={track} size={artSize} radius={Math.round(artSize * 0.22)} />
             <View style={styles.headInfo}>
               <Text numberOfLines={2} style={[styles.title, { color: palette.text }]}>
                 {track.title}
