@@ -6,6 +6,7 @@ import {
   Alert,
   FlatList,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -186,7 +187,12 @@ export default function LibraryScreen() {
         )}
       </View>
 
-      <View style={styles.viewSwitch}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.viewSwitch}
+        contentContainerStyle={styles.viewSwitchContent}
+      >
         {views.map((v) => {
           const selected = view === v.id;
           return (
@@ -210,7 +216,7 @@ export default function LibraryScreen() {
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
 
       {loading ? (
         <ActivityIndicator style={styles.loader} color={accent} />
@@ -348,10 +354,14 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 14 },
   viewSwitch: {
+    marginBottom: 10,
+    flexGrow: 0,
+  },
+  viewSwitchContent: {
     flexDirection: "row",
     gap: 8,
     paddingHorizontal: 20,
-    marginBottom: 10,
+    alignItems: "center",
   },
   viewChip: {
     flexDirection: "row",

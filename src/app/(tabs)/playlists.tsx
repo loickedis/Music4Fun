@@ -4,7 +4,9 @@ import React, { useMemo, useState } from "react";
 import {
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -258,7 +260,10 @@ export default function PlaylistsScreen() {
       />
 
       <Modal visible={pickerVisible} transparent animationType="slide" onRequestClose={() => setPickerVisible(false)}>
-        <View style={styles.creatorBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.creatorBackdrop}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
           <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={() => setPickerVisible(false)} />
           <View style={[styles.pickerSheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
             <Text style={[styles.pickerTitle, { color: palette.text }]}>Ajouter des titres</Text>
@@ -328,11 +333,14 @@ export default function PlaylistsScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal visible={creatorVisible} transparent animationType="fade" onRequestClose={() => setCreatorVisible(false)}>
-        <View style={styles.creatorBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.creatorBackdrop}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
           <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={() => setCreatorVisible(false)} />
           <View style={[styles.creatorCard, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
             <Text style={[styles.creatorTitle, { color: palette.text }]}>Nouvelle playlist</Text>
@@ -362,7 +370,7 @@ export default function PlaylistsScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

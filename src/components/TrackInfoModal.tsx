@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlaylists } from "../store/PlaylistsContext";
@@ -136,7 +136,10 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
       </View>
 
       <Modal visible={chooserVisible} transparent animationType="slide" onRequestClose={() => setChooserVisible(false)}>
-        <View style={[styles.backdrop, { backgroundColor: "rgba(8,6,14,0.6)" }]}>
+        <KeyboardAvoidingView
+          style={[styles.backdrop, { backgroundColor: "rgba(8,6,14,0.6)" }]}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
           <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={() => setChooserVisible(false)} />
           <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
             <View style={styles.grabber}>
@@ -194,7 +197,7 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </Modal>
   );
