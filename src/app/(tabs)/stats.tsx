@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Heatmap } from "../../components/Heatmap";
 import { TopList } from "../../components/TopList";
@@ -27,7 +27,7 @@ export default function StatsScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} removeClippedSubviews={false}>
         <Text style={[styles.title, { color: palette.text }]}>Tes statistiques</Text>
         <Text style={[styles.subtitle, { color: palette.textDim }]}>Tout est calculé localement sur ton téléphone.</Text>
 
@@ -35,14 +35,27 @@ export default function StatsScreen() {
           {PERIODS.map((p) => {
             const activeState = period === p.id;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={p.id}
-                style={[styles.segment, activeState && { backgroundColor: accent }]}
+                hitSlop={6}
+                android_ripple={{ color: "rgba(255,255,255,0.14)", borderless: false }}
+                style={({ pressed }) => [
+                  styles.segment,
+                  !activeState && pressed && { backgroundColor: palette.surfaceAlt },
+                  activeState && { backgroundColor: accent },
+                ]}
                 onPress={() => setPeriod(p.id)}
-                activeOpacity={0.8}
               >
-                <Text style={[styles.segmentText, { color: activeState ? "#fff" : palette.textDim }]}>{p.label}</Text>
-              </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.segmentText,
+                    { color: activeState ? "#fff" : palette.textDim },
+                    activeState && styles.segmentTextActive,
+                  ]}
+                >
+                  {p.label}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
@@ -83,7 +96,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 16,
   },
-  segment: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: "center" },
+  segment: { flex: 1, paddingVertical: 11, borderRadius: 10, alignItems: "center" },
   segmentText: { fontSize: 13, fontWeight: "700" },
+  segmentTextActive: { fontWeight: "900" },
   cardsRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
 });
