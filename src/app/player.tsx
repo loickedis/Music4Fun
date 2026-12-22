@@ -17,6 +17,8 @@ import type { Palette } from "../theme/palettes";
 
 // Pochette adaptative : 280 px max, rétrécit sur les petits écrans (orientation verrouillée portrait).
 const ART = Math.max(180, Math.min(280, Dimensions.get("window").width - 72));
+// Mode compact : les chips et boutons du lecteur réduisent leurs marges sur les petits écrans.
+const COMPACT = Dimensions.get("window").width < 380;
 const SLEEP_OPTIONS = [5, 15, 30, 60];
 
 export default function PlayerScreen() {
@@ -107,7 +109,7 @@ type ChromeProps = {
 
 function SecondaryRow(props: ChromeProps & { panelStyle?: object }) {
   return (
-    <View style={[styles.secondaryRow, props.panelStyle]}>
+    <View style={[styles.secondaryRow, COMPACT && styles.secondaryRowCompact, props.panelStyle]}>
       <ChipToggle label="Aléatoire" icon="shuffle" active={props.shuffle} color={props.c1} onPress={props.onToggleShuffle} />
       <SleepChip remaining={props.sleepRemaining} onSet={props.onSetSleep} color={props.c1} palette={props.palette} />
       <ChipToggle label="Boucle" icon="repeat" active={props.loop} color={props.c1} onPress={props.onToggleLoop} />
@@ -244,9 +246,9 @@ function PlayerChrome({ children, panelStyle, flat, ...props }: ChromeProps & { 
         onSeek={props.onSeek}
       />
 
-      <View style={styles.controlsRow}>
+      <View style={[styles.controlsRow, COMPACT && { gap: 22 }]}>
         <ControlButton icon="play-skip-back" onPress={props.onPrev} color={dim} size={26} />
-        <TouchableOpacity onPress={props.onToggle} activeOpacity={0.85} style={[styles.playButton, { backgroundColor: accent, shadowColor: accent }]}>
+        <TouchableOpacity onPress={props.onToggle} activeOpacity={0.85} style={[styles.playButton, COMPACT && styles.playButtonCompact, { backgroundColor: accent, shadowColor: accent }]}>
           <Ionicons name={props.playing ? "pause" : "play"} size={30} color="#fff" style={{ marginLeft: props.playing ? 0 : 3 }} />
         </TouchableOpacity>
         <ControlButton icon="play-skip-forward" onPress={props.onNext} color={dim} size={26} />
@@ -295,10 +297,10 @@ function ChipToggle({ label, icon, active, color, onPress }: { label: string; ic
   return (
     <TouchableOpacity
       onPress={onPress}
-      style={[styles.chipToggle, { backgroundColor: active ? hexToRgba(color, 0.18) : "transparent", borderColor: active ? color : "rgba(150,140,180,0.35)" }]}
+      style={[styles.chipToggle, COMPACT && styles.chipToggleCompact, { backgroundColor: active ? hexToRgba(color, 0.18) : "transparent", borderColor: active ? color : "rgba(150,140,180,0.35)" }]}
     >
-      <Ionicons name={icon} size={14} color={active ? color : "rgba(200,195,215,0.8)"} />
-      <Text style={{ color: active ? color : "rgba(200,195,215,0.8)", fontSize: 11.5, fontWeight: "700" }}>{label}</Text>
+      <Ionicons name={icon} size={COMPACT ? 12 : 14} color={active ? color : "rgba(200,195,215,0.8)"} />
+      <Text style={{ color: active ? color : "rgba(200,195,215,0.8)", fontSize: COMPACT ? 10.5 : 11.5, fontWeight: "700" }}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -384,6 +386,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 10,
   },
+  playButtonCompact: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+  },
   secondaryRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -391,6 +398,10 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 20,
     paddingBottom: 14,
+  },
+  secondaryRowCompact: {
+    gap: 6,
+    paddingHorizontal: 12,
   },
   glassPanel: {
     marginHorizontal: 20,
@@ -409,6 +420,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 14,
     borderWidth: 1,
+  },
+  chipToggleCompact: {
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
   },
   seekTrack: { height: 5, borderRadius: 3, overflow: "hidden" },
   seekFill: { height: 5 },
