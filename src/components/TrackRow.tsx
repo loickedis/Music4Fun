@@ -22,8 +22,8 @@ export function TrackRow({ track, active, playing, onPress, onInfo, onLike, trai
   const { width } = useWindowDimensions();
   const compact = width < 380;
   const veryCompact = width < 340;
-  // Pochette proportionnelle à la largeur (~15 %), façon référence, avec bornes de sécurité.
-  const art = Math.round(Math.min(56, Math.max(38, width * 0.15)));
+  // Pochette proportionnelle à la largeur (~12 %), avec bornes de sécurité.
+  const art = Math.round(Math.min(46, Math.max(34, width * 0.12)));
   const gap = veryCompact ? 7 : compact ? 9 : 12;
   return (
     <TouchableOpacity
@@ -100,15 +100,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 8,
+    paddingVertical: 6.5,
     paddingHorizontal: 8,
-    borderRadius: 16,
+    borderRadius: 14,
   },
   info: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontWeight: "700" },
-  titleCompact: { fontSize: 13.5 },
-  artist: { fontSize: 12.5 },
-  artistCompact: { fontSize: 11 },
+  title: { fontSize: 14, fontWeight: "700" },
+  titleCompact: { fontSize: 13 },
+  artist: { fontSize: 11.5 },
+  artistCompact: { fontSize: 10.5 },
   // Colonne durée alignée à droite comme la référence (les durées se superposent verticalement).
   duration: { fontSize: 12, fontVariant: ["tabular-nums"], minWidth: 42, textAlign: "right" },
   eq: { flexDirection: "row", alignItems: "flex-end", gap: 2, height: 18 },

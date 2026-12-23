@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlaylists } from "../store/PlaylistsContext";
@@ -30,8 +30,8 @@ function sourceLabel(track: Track): string {
 
 export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) {
   const { palette, accent } = useSettings();
-  const { width } = useWindowDimensions();
-  const artSize = Math.round(Math.min(92, Math.max(64, width * 0.26)));
+  const { width, height } = useWindowDimensions();
+  const artSize = Math.round(Math.min(80, Math.max(58, width * 0.22)));
   const { playlists, addTrackTo, createPlaylist } = usePlaylists();
   const [chooserVisible, setChooserVisible] = useState(false);
   const [quickName, setQuickName] = useState("");
@@ -72,6 +72,8 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
       <View style={[styles.backdrop, { backgroundColor: "rgba(8,6,14,0.6)" }]}>
         <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={closeAll} />
         <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
+          {/* Scrollable si la fiche dépasse la hauteur de l'écran : plus rien n'est jamais coupé. */}
+          <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ maxHeight: Math.round(height * 0.84) }}>
           <View style={styles.grabber}>
             <View style={[styles.grabberBar, { backgroundColor: palette.border }]} />
           </View>
@@ -132,6 +134,7 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
             <Ionicons name="add-circle-outline" size={17} color={accent} />
             <Text style={[styles.playlistButtonText, { color: accent }]}>Ajouter à une playlist</Text>
           </TouchableOpacity>
+          </ScrollView>
         </View>
       </View>
 
@@ -212,61 +215,62 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderBottomWidth: 0,
     paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 26,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
-  grabber: { alignItems: "center", paddingBottom: 12 },
+  grabber: { alignItems: "center", paddingBottom: 10 },
   grabberBar: { width: 42, height: 4, borderRadius: 2 },
-  head: { flexDirection: "row", gap: 14, alignItems: "center", paddingBottom: 16 },
-  headInfo: { flex: 1, gap: 4 },
-  title: { fontSize: 19, fontWeight: "900", letterSpacing: -0.3 },
-  subtitle: { fontSize: 14 },
-  rows: { borderTopWidth: 1, paddingVertical: 6 },
+  head: { flexDirection: "row", gap: 12, alignItems: "center", paddingBottom: 14 },
+  headInfo: { flex: 1, gap: 3 },
+  title: { fontSize: 17, fontWeight: "900", letterSpacing: -0.3 },
+  subtitle: { fontSize: 13 },
+  rows: { borderTopWidth: 1, paddingVertical: 5 },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 9,
+    paddingVertical: 8,
     gap: 12,
   },
-  rowLabel: { fontSize: 13 },
-  rowValue: { fontSize: 13.5, fontWeight: "700", flexShrink: 1, textAlign: "right" },
-  actions: { flexDirection: "row", gap: 10, marginTop: 12 },
+  rowLabel: { fontSize: 12.5 },
+  rowValue: { fontSize: 13, fontWeight: "700", flexShrink: 1, textAlign: "right" },
+  actions: { flexDirection: "row", gap: 10, marginTop: 10 },
   playButton: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 13,
-    borderRadius: 15,
+    height: 46,
+    borderRadius: 14,
   },
-  playText: { color: "#fff", fontWeight: "800", fontSize: 14.5 },
+  playText: { color: "#fff", fontWeight: "800", fontSize: 14 },
   likeButton: {
-    width: 52,
-    borderRadius: 15,
+    width: 46,
+    height: 46,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   closeButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 13,
-    borderRadius: 15,
+    paddingHorizontal: 18,
+    height: 46,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  closeText: { fontWeight: "700", fontSize: 14 },
+  closeText: { fontWeight: "700", fontSize: 13.5 },
   playlistButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 12,
-    borderRadius: 15,
+    height: 44,
+    borderRadius: 14,
     borderWidth: 1.5,
-    marginTop: 10,
+    marginTop: 8,
   },
   playlistButtonText: { fontWeight: "800", fontSize: 14 },
   chooserTitle: { fontSize: 16, fontWeight: "900", paddingBottom: 12 },
