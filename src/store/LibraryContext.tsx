@@ -149,7 +149,16 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     loadJson<Track[]>(LIBRARY_KEY, []).then(async (saved) => {
       // Nettoie les titres pollués stockés avant le fix (ex. "[MP3DOWNLOAD.TO] Titre")
-      const stored = saved.map((t) => (t.title.includes("]") ? { ...t, title: stripSiteTag(t.title) } : t));
+      const titleCleaned = saved.map((t) => (t.title.includes("]") ? { ...t, title: stripSiteTag(t.title) } : t));
+      // Migration durées : le scan stockait des millisecondes au lieu de secondes (ex. 428:32 au lieu de 7:08).
+      // Si n'importe quel morceau scanné dépasse 10 h, c'est que la bibliothèque est en ms : on divise par 1000.
+      let stored = titleCleaned;
+      if (titleCleaned.some((t) => t.id.startsWith("s") && t.duration != null && t.duration > 36000)) {
+        stored = titleCleaned.map((t) =>
+          t.id.startsWith("s") && t.duration && t.duration > 300 ? { ...t, duration: Math.round(t.duration / 1000) } : t,
+        );
+        saveJson(LIBRARY_KEY, stored);
+      }
       if (!cancelled) {
         setTracks(stored);
         setLoading(false);
@@ -346,7 +355,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
             artist: tagData.artist ?? parsed.artist,
             album: tagData.album ?? "Téléphone",
             uri: info.uri,
-            duration: info.duration ?? null,
+            // MediaStore renvoie la durée en MILLISECONDES sur Android : on stocke des secondes.
+            duration: info.duration ? Math.round(info.duration / 1000) : null,
             artwork: tagData.artwork,
             tagChecked: tagData.read,
             tagDetail: tagData.detail,
