@@ -6,7 +6,6 @@ import {
   Alert,
   FlatList,
   SafeAreaView,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -187,36 +186,38 @@ export default function LibraryScreen() {
         )}
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.viewSwitch}
-        contentContainerStyle={styles.viewSwitchContent}
+      {/* Segmented control : les onglets se partagent la largeur, jamais coupés ni scrollés. */}
+      <View
+        style={[
+          styles.viewSwitch,
+          { backgroundColor: palette.surface, borderColor: palette.border },
+        ]}
       >
         {views.map((v) => {
           const selected = view === v.id;
           return (
             <TouchableOpacity
               key={v.id}
-              style={[
-                styles.viewChip,
-                selected && { backgroundColor: accent, borderColor: accent },
-                !selected && { borderColor: palette.border },
-              ]}
+              style={[styles.viewChip, selected && { backgroundColor: accent }]}
               onPress={() => {
                 setView(v.id);
                 setOpenGroup(null);
               }}
               activeOpacity={0.8}
             >
-              <Ionicons name={v.icon} size={14} color={selected ? "#fff" : palette.textDim} />
-              <Text style={[styles.viewChipText, { color: selected ? "#fff" : palette.textDim }]}>
+              <Ionicons name={v.icon} size={13} color={selected ? "#fff" : palette.textDim} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                style={[styles.viewChipText, { color: selected ? "#fff" : palette.textDim }]}
+              >
                 {v.label}
               </Text>
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </View>
 
       {loading ? (
         <ActivityIndicator style={styles.loader} color={accent} />
@@ -354,23 +355,20 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 13.5 },
   viewSwitch: {
-    marginBottom: 10,
-    flexGrow: 0,
-  },
-  viewSwitchContent: {
     flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 20,
-    alignItems: "center",
-  },
-  viewChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6.5,
+    marginHorizontal: 20,
+    marginBottom: 8,
     borderRadius: 12,
     borderWidth: 1,
+    overflow: "hidden",
+  },
+  viewChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 8,
   },
   viewChipText: { fontSize: 12.5, fontWeight: "700" },
   groupRow: {
