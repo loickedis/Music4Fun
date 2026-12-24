@@ -73,7 +73,7 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
         <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={closeAll} />
         <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
           {/* Scrollable si la fiche dépasse la hauteur de l'écran : plus rien n'est jamais coupé. */}
-          <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ maxHeight: Math.round(height * 0.84) }}>
+          <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ maxHeight: Math.round(height * 0.62) }}>
           <View style={styles.grabber}>
             <View style={[styles.grabberBar, { backgroundColor: palette.border }]} />
           </View>

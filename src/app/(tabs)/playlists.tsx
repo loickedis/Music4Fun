@@ -378,7 +378,7 @@ export default function PlaylistsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 24 },
+  content: { paddingHorizontal: 20, paddingBottom: 130 },
   headRow: {
     flexDirection: "row",
     alignItems: "center",

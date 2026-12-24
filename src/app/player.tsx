@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { Animated, Dimensions, Easing, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Dimensions, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Cover } from "../components/Cover";
@@ -15,8 +15,12 @@ import { useSettings } from "../theme/SettingsContext";
 import { useTrackColors } from "../theme/useTrackColors";
 import type { Palette } from "../theme/palettes";
 
-// Pochette adaptative façon référence : ~2/3 de la largeur d'écran, jamais > 300 ni < 150 (portrait verrouillé).
-const ART = Math.max(150, Math.min(300, Math.round(Dimensions.get("window").width * 0.68)));
+// Pochette adaptative façon référence : ~2/3 de la largeur d'écran MAIS bornée par la hauteur
+// (34 % de la hauteur max) pour que tout le lecteur tienne toujours à l'écran, même en gros texte.
+const ART = Math.min(
+  Math.max(150, Math.min(300, Math.round(Dimensions.get("window").width * 0.68))),
+  Math.round(Dimensions.get("window").height * 0.34),
+);
 // Mode compact : les chips et boutons du lecteur réduisent leurs marges sur les petits écrans.
 const COMPACT = Dimensions.get("window").width < 380;
 const SLEEP_OPTIONS = [5, 15, 30, 60];
@@ -216,6 +220,13 @@ function PlayerChrome({ children, panelStyle, flat, ...props }: ChromeProps & { 
   const dim = palette.text;
   return (
     <View style={[styles.chrome, flat ? { backgroundColor: "transparent" } : panelStyle]}>
+      {/* Garde-fou : si le contenu dépasse la hauteur (gros texte, petit écran), le lecteur défile au lieu de déborder. */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1 }}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
       <View style={styles.topRow}>
         <TouchableOpacity onPress={props.onClose} hitSlop={10} style={[styles.ghostButton, { borderColor: "rgba(150,140,180,0.3)" }]}>
           <Ionicons name="chevron-down" size={22} color={dim} />
@@ -253,6 +264,7 @@ function PlayerChrome({ children, panelStyle, flat, ...props }: ChromeProps & { 
         </TouchableOpacity>
         <ControlButton icon="play-skip-forward" onPress={props.onNext} color={dim} size={26} />
       </View>
+      </ScrollView>
     </View>
   );
 }

@@ -288,7 +288,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { paddingHorizontal: 20 },
+  content: { paddingHorizontal: 20, paddingBottom: 130 },
   title: { fontSize: 26, fontWeight: "900", marginTop: 16, marginBottom: 8, letterSpacing: -0.5 },
   chipRow: { flexDirection: "row", gap: 8, marginBottom: 18 },
   chip: {

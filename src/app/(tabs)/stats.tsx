@@ -86,7 +86,7 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 40 },
+  content: { paddingHorizontal: 20, paddingBottom: 130 },
   title: { fontSize: 26, fontWeight: "900", marginTop: 16, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, marginTop: 4, marginBottom: 16 },
   segmented: {
