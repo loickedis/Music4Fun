@@ -22,7 +22,7 @@ export function StatCard({ value, label, icon }: { value: string; label: string;
       <View style={[styles.iconWrap, { backgroundColor: `${accent}22` }]}>
         <Ionicons name={icon} size={16} color={accent} />
       </View>
-      <Text style={[styles.value, { color: palette.text }]}>{value}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.value, { color: palette.text }]}>{value}</Text>
       <Text style={[styles.label, { color: palette.textDim }]}>{label}</Text>
     </View>
   );
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     marginTop: 4,
   },
-  title: { fontSize: 17, fontWeight: "800" },
+  title: { fontSize: 17, fontWeight: "800", flexShrink: 1 },
   card: {
     flex: 1,
     padding: 12,

@@ -13,7 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { TrackInfoModal } from "../../components/TrackInfoModal";
 import { EmptyState } from "../../components/UI";
 import { TrackRow } from "../../components/TrackRow";
@@ -30,6 +30,7 @@ export default function PlaylistsScreen() {
   const { playTrack, currentTrack, playing } = usePlayer();
   const { playlists, createPlaylist, deletePlaylist, addTrackTo, removeTrackFrom } = usePlaylists();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [creatorVisible, setCreatorVisible] = useState(false);
@@ -265,7 +266,17 @@ export default function PlaylistsScreen() {
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={() => setPickerVisible(false)} />
-          <View style={[styles.pickerSheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
+          <View
+            style={[
+              styles.pickerSheet,
+              {
+                backgroundColor: palette.bgElevated,
+                borderColor: palette.border,
+                marginTop: insets.top + 16,
+                marginBottom: insets.bottom + 12,
+              },
+            ]}
+          >
             <Text style={[styles.pickerTitle, { color: palette.text }]}>Ajouter des titres</Text>
             <TextInput
               value={pickerQuery}
@@ -407,6 +418,7 @@ const styles = StyleSheet.create({
   newButtonText: { fontWeight: "800", fontSize: 13.5 },
   headMeta: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 12,
@@ -490,8 +502,6 @@ const styles = StyleSheet.create({
   emptyAddText: { color: "#fff", fontWeight: "800", fontSize: 14 },
   pickerSheet: {
     flex: 1,
-    marginTop: 56,
-    marginBottom: 28,
     marginHorizontal: 16,
     borderRadius: 22,
     borderWidth: 1,

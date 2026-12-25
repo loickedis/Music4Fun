@@ -290,14 +290,14 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 130 },
   title: { fontSize: 26, fontWeight: "900", marginTop: 16, marginBottom: 8, letterSpacing: -0.5 },
-  chipRow: { flexDirection: "row", gap: 8, marginBottom: 18 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 18 },
   chip: {
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 13,
     borderWidth: 1,
   },
-  accentRow: { flexDirection: "row", gap: 14, marginBottom: 18, paddingHorizontal: 4 },
+  accentRow: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginBottom: 18, paddingHorizontal: 4 },
   accentDot: {
     width: 40,
     height: 40,

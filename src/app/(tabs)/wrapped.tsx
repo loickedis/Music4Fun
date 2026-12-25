@@ -24,6 +24,9 @@ export default function WrappedScreen() {
   const [slide, setSlide] = useState(0);
   const [replayKey, setReplayKey] = useState(0);
   const screen = useWindowDimensions();
+  const [zoneHeight, setZoneHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const fit = zoneHeight > 0 && contentHeight > zoneHeight ? (zoneHeight - 16) / contentHeight : 1;
   const fade = useMemo(() => new Animated.Value(0), []);
   const scale = useMemo(() => new Animated.Value(0.94), []);
 
@@ -137,7 +140,7 @@ export default function WrappedScreen() {
       content: (
         <View style={styles.slideInner}>
           <Text style={[styles.kicker, { color: palette.textFaint }]}>Les grands chiffres</Text>
-          <Text style={[styles.mega, { color: accent }]}>{formatMinutes(data.minutes)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.mega, { color: accent }]}>{formatMinutes(data.minutes)}</Text>
           <Text style={[styles.phrase, { color: palette.textDim }]}>d&apos;écoute cumulée</Text>
           <View style={styles.numbersRow}>
             <View style={[styles.numberCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -250,13 +253,19 @@ export default function WrappedScreen() {
         <TouchableOpacity
           activeOpacity={1}
           style={styles.storyZone}
+          onLayout={(e) => setZoneHeight(e.nativeEvent.layout.height)}
           onPress={(e) => {
             if (e.nativeEvent.locationX > screen.width / 2) goTo(slide + 1);
             else if (slide > 0) setSlide(slide - 1);
           }}
         >
           <Animated.View style={[styles.slide, { opacity: fade, transform: [{ scale }] }]}>
-            {slides[slide]?.content}
+            <View
+              style={[styles.fitBox, { transform: [{ scale: fit }] }]}
+              onLayout={(e) => setContentHeight(e.nativeEvent.layout.height)}
+            >
+              {slides[slide]?.content}
+            </View>
           </Animated.View>
         </TouchableOpacity>
       )}
@@ -286,7 +295,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     opacity: 0.55,
   },
-  yearRow: { flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingTop: 12 },
+  yearRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 20, paddingTop: 12 },
   yearChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -294,6 +303,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   storyZone: { flex: 1 },
+  fitBox: { width: "100%" },
   slide: {
     flex: 1,
     alignItems: "center",

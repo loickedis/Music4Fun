@@ -17,7 +17,8 @@ export default function TabsLayout() {
           headerShown: false,
           tabBarActiveTintColor: accent,
           tabBarInactiveTintColor: palette.textFaint,
-          tabBarLabelStyle: { fontSize: 10.5, fontWeight: "600" },
+          tabBarLabelStyle: { fontSize: 10, fontWeight: "600" },
+          tabBarAllowFontScaling: false,
           tabBarStyle: {
             backgroundColor: palette.bgElevated,
             borderTopColor: palette.border,

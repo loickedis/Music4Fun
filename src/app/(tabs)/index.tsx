@@ -5,7 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { EmptyState } from "../../components/UI";
 import { TrackInfoModal } from "../../components/TrackInfoModal";
 import { TrackRow } from "../../components/TrackRow";
@@ -116,9 +117,9 @@ export default function LibraryScreen() {
   const showGroupList = view !== "titles" && view !== "liked" && !openGroup;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: palette.bg }]} edges={["top"]}>
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerText}>
           <Text style={[styles.brand, { color: palette.text }]}>
             Music<Text style={{ color: accent }}>4</Text>Fun
           </Text>
@@ -228,11 +229,13 @@ export default function LibraryScreen() {
           subtitle="Touche le cœur d'un morceau pour le retrouver ici."
         />
       ) : tracks.length === 0 ? (
+        <ScrollView contentContainerStyle={styles.emptyScroll}>
         <EmptyState
           icon="musical-notes-outline"
           title="Ta bibliothèque est vide"
           subtitle="Au premier lancement, autorise l'accès aux fichiers audio : toute la musique de ton téléphone (avec pochettes, artistes et albums) s'affiche automatiquement. « Importer des fichiers » pour ajouter manuellement."
         />
+        </ScrollView>
       ) : showGroupList ? (
         <FlatList
           data={view === "albums" ? albumGroups : artistGroups}
@@ -320,6 +323,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 10,
   },
+  headerText: { flex: 1 },
   brand: { fontSize: 24, fontWeight: "900", letterSpacing: -0.4 },
   sub: { fontSize: 11.5, marginTop: 2 },
   scanIcon: {
@@ -392,6 +396,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   backText: { fontSize: 14, fontWeight: "700" },
+  emptyScroll: { paddingBottom: 180 },
   loader: { marginTop: 40 },
   list: { paddingHorizontal: 12, paddingBottom: 180 },
 });

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatTime } from "../lib/format";
 import type { Track } from "../lib/types";
 import { usePlaylists } from "../store/PlaylistsContext";
@@ -31,6 +32,9 @@ function sourceLabel(track: Track): string {
 export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) {
   const { palette, accent } = useSettings();
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const sheetBottom = 16 + insets.bottom;
+  const sheetMax = Math.min(height * 0.82, height - insets.top - sheetBottom - 24);
   const artSize = Math.round(Math.min(80, Math.max(58, width * 0.22)));
   const { playlists, addTrackTo, createPlaylist } = usePlaylists();
   const [chooserVisible, setChooserVisible] = useState(false);
@@ -71,9 +75,9 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
     <Modal visible transparent animationType="slide" onRequestClose={closeAll}>
       <View style={[styles.backdrop, { backgroundColor: "rgba(8,6,14,0.6)" }]}>
         <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={closeAll} />
-        <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
+        <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border, paddingBottom: sheetBottom }]}>
           {/* Scrollable si la fiche dépasse la hauteur de l'écran : plus rien n'est jamais coupé. */}
-          <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ maxHeight: Math.round(height * 0.62) }}>
+          <ScrollView showsVerticalScrollIndicator={false} bounces={false} style={{ maxHeight: Math.round(sheetMax) }}>
           <View style={styles.grabber}>
             <View style={[styles.grabberBar, { backgroundColor: palette.border }]} />
           </View>
@@ -92,7 +96,7 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
             {rows.map(([label, value]) => (
               <View key={label} style={styles.row}>
                 <Text style={[styles.rowLabel, { color: palette.textFaint }]}>{label}</Text>
-                <Text numberOfLines={1} style={[styles.rowValue, { color: palette.text }]}>
+                <Text numberOfLines={2} style={[styles.rowValue, { color: palette.text }]}>
                   {value}
                 </Text>
               </View>
@@ -144,12 +148,16 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <TouchableOpacity style={styles.backdropTouch} activeOpacity={1} onPress={() => setChooserVisible(false)} />
-          <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border }]}>
+          <View style={[styles.sheet, { backgroundColor: palette.bgElevated, borderColor: palette.border, paddingBottom: sheetBottom }]}>
             <View style={styles.grabber}>
               <View style={[styles.grabberBar, { backgroundColor: palette.border }]} />
             </View>
             <Text style={[styles.chooserTitle, { color: palette.text }]}>Ajouter à une playlist</Text>
-            <View style={[styles.chooserList, { maxHeight: 260 }]}>
+            <ScrollView
+              style={{ maxHeight: Math.min(260, Math.round(height * 0.35)) }}
+              contentContainerStyle={styles.chooserList}
+              keyboardShouldPersistTaps="handled"
+            >
               {playlists.length === 0 ? (
                 <Text style={[styles.chooserEmpty, { color: palette.textDim }]}>
                   Aucune playlist pour l&apos;instant — crée-la ci-dessous.
@@ -180,7 +188,7 @@ export function TrackInfoModal({ track, onClose, onPlay, onToggleLike }: Props) 
                   );
                 })
               )}
-            </View>
+            </ScrollView>
             <View style={styles.quickRow}>
               <TextInput
                 value={quickName}

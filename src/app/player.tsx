@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { Animated, Dimensions, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Easing, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Cover } from "../components/Cover";
@@ -15,14 +15,16 @@ import { useSettings } from "../theme/SettingsContext";
 import { useTrackColors } from "../theme/useTrackColors";
 import type { Palette } from "../theme/palettes";
 
-// Pochette adaptative façon référence : ~2/3 de la largeur d'écran MAIS bornée par la hauteur
-// (34 % de la hauteur max) pour que tout le lecteur tienne toujours à l'écran, même en gros texte.
-const ART = Math.min(
-  Math.max(150, Math.min(300, Math.round(Dimensions.get("window").width * 0.68))),
-  Math.round(Dimensions.get("window").height * 0.34),
-);
-// Mode compact : les chips et boutons du lecteur réduisent leurs marges sur les petits écrans.
-const COMPACT = Dimensions.get("window").width < 380;
+// Pochette : ~2/3 de la largeur, bornée à 34 % de la hauteur. Mode compact sous 380 de large.
+// Recalculé à chaque changement de taille (rotation, écran partagé, pliable).
+function usePlayerLayout() {
+  const { width, height } = useWindowDimensions();
+  return {
+    art: Math.min(Math.max(150, Math.min(300, Math.round(width * 0.68))), Math.round(height * 0.34)),
+    compact: width < 380,
+  };
+}
+
 const SLEEP_OPTIONS = [5, 15, 30, 60];
 
 export default function PlayerScreen() {
@@ -112,8 +114,9 @@ type ChromeProps = {
 };
 
 function SecondaryRow(props: ChromeProps & { panelStyle?: object }) {
+  const { compact } = usePlayerLayout();
   return (
-    <View style={[styles.secondaryRow, COMPACT && styles.secondaryRowCompact, props.panelStyle]}>
+    <View style={[styles.secondaryRow, compact && styles.secondaryRowCompact, props.panelStyle]}>
       <ChipToggle label="Aléatoire" icon="shuffle" active={props.shuffle} color={props.c1} onPress={props.onToggleShuffle} />
       <SleepChip remaining={props.sleepRemaining} onSet={props.onSetSleep} color={props.c1} palette={props.palette} />
       <ChipToggle label="Boucle" icon="repeat" active={props.loop} color={props.c1} onPress={props.onToggleLoop} />
@@ -122,6 +125,7 @@ function SecondaryRow(props: ChromeProps & { panelStyle?: object }) {
 }
 
 function NeonBody(props: ChromeProps) {
+  const { art: ART } = usePlayerLayout();
   const { palette } = props;
   return (
     <LinearGradient colors={[shade(props.c1, -0.68), shade(props.c2, -0.8), palette.bg]} style={styles.fill}>
@@ -139,6 +143,7 @@ function NeonBody(props: ChromeProps) {
 }
 
 function GlassBody(props: ChromeProps) {
+  const { art: ART } = usePlayerLayout();
   const { palette } = props;
   const panel = {
     backgroundColor: palette.isDark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.45)",
@@ -183,6 +188,7 @@ function MinimalBody(props: ChromeProps) {
 }
 
 function RetroBody(props: ChromeProps) {
+  const { art: ART } = usePlayerLayout();
   const { palette } = props;
   const spin = useMemo(() => new Animated.Value(0), []);
 
@@ -216,6 +222,7 @@ function RetroBody(props: ChromeProps) {
 }
 
 function PlayerChrome({ children, panelStyle, flat, ...props }: ChromeProps & { children?: React.ReactNode; panelStyle?: object; flat?: boolean }) {
+  const { compact } = usePlayerLayout();
   const { palette, accent } = props;
   const dim = palette.text;
   return (
@@ -257,9 +264,9 @@ function PlayerChrome({ children, panelStyle, flat, ...props }: ChromeProps & { 
         onSeek={props.onSeek}
       />
 
-      <View style={[styles.controlsRow, COMPACT && { gap: 22 }]}>
+      <View style={[styles.controlsRow, compact && { gap: 22 }]}>
         <ControlButton icon="play-skip-back" onPress={props.onPrev} color={dim} size={26} />
-        <TouchableOpacity onPress={props.onToggle} activeOpacity={0.85} style={[styles.playButton, COMPACT && styles.playButtonCompact, { backgroundColor: accent, shadowColor: accent }]}>
+        <TouchableOpacity onPress={props.onToggle} activeOpacity={0.85} style={[styles.playButton, compact && styles.playButtonCompact, { backgroundColor: accent, shadowColor: accent }]}>
           <Ionicons name={props.playing ? "pause" : "play"} size={30} color="#fff" style={{ marginLeft: props.playing ? 0 : 3 }} />
         </TouchableOpacity>
         <ControlButton icon="play-skip-forward" onPress={props.onNext} color={dim} size={26} />
@@ -306,13 +313,14 @@ function ControlButton({ icon, onPress, color, size }: { icon: keyof typeof Ioni
 }
 
 function ChipToggle({ label, icon, active, color, onPress }: { label: string; icon: keyof typeof Ionicons.glyphMap; active: boolean; color: string; onPress: () => void }) {
+  const { compact } = usePlayerLayout();
   return (
     <TouchableOpacity
       onPress={onPress}
-      style={[styles.chipToggle, COMPACT && styles.chipToggleCompact, { backgroundColor: active ? hexToRgba(color, 0.18) : "transparent", borderColor: active ? color : "rgba(150,140,180,0.35)" }]}
+      style={[styles.chipToggle, compact && styles.chipToggleCompact, { backgroundColor: active ? hexToRgba(color, 0.18) : "transparent", borderColor: active ? color : "rgba(150,140,180,0.35)" }]}
     >
-      <Ionicons name={icon} size={COMPACT ? 12 : 14} color={active ? color : "rgba(200,195,215,0.8)"} />
-      <Text style={{ color: active ? color : "rgba(200,195,215,0.8)", fontSize: COMPACT ? 10.5 : 11.5, fontWeight: "700" }}>{label}</Text>
+      <Ionicons name={icon} size={compact ? 12 : 14} color={active ? color : "rgba(200,195,215,0.8)"} />
+      <Text style={{ color: active ? color : "rgba(200,195,215,0.8)", fontSize: compact ? 10.5 : 11.5, fontWeight: "700" }}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -407,6 +415,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    flexWrap: "wrap",
     gap: 10,
     paddingHorizontal: 20,
     paddingBottom: 14,
